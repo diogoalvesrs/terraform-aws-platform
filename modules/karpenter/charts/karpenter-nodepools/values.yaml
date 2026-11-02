@@ -1,0 +1,49 @@
+# Valores padrão do chart. O módulo Terraform sobrescreve tudo o que importa
+# (role dos nós, nome do cluster, tags e a lista de NodePools).
+
+# Nome do cluster, usado no seletor por tag karpenter.sh/discovery das subnets
+# e do security group dos nós.
+clusterName: ""
+
+ec2NodeClass:
+  name: default
+  # Nome (não ARN) da role IAM dos nós. O Karpenter cria o instance profile.
+  role: ""
+  # al2023@latest acompanha a AMI mais nova do EKS. Em produção, fixe a versão
+  # (ex.: al2023@v20251023) e promova depois de validar em homologação.
+  amiAlias: al2023@latest
+  # IMDSv2 obrigatório com hop limit 1: os pods não alcançam o IMDS do nó e
+  # obtêm credenciais só por Pod Identity ou IRSA.
+  metadataOptions:
+    httpEndpoint: enabled
+    httpProtocolIPv6: disabled
+    httpPutResponseHopLimit: 1
+    httpTokens: required
+  blockDevice:
+    deviceName: /dev/xvda
+    volumeSize: 50Gi
+    volumeType: gp3
+    encrypted: true
+    deleteOnTermination: true
+  # Tags das instâncias, volumes e interfaces lançadas pelo Karpenter. O
+  # default_tags do provider aws não alcança o que o Karpenter cria.
+  tags: {}
+
+# Lista de NodePools. Exemplo de item:
+# - name: apps
+#   capacityTypes: ["spot", "on-demand"]
+#   architectures: ["amd64"]
+#   instanceCategories: ["c", "m"]
+#   instanceGenerationGreaterThan: "5"
+#   instanceCpu: ["4", "8", "16"]
+#   labels: { workload: apps }
+#   taints: []
+#   expireAfter: 720h
+#   terminationGracePeriod: 24h
+#   limits: { cpu: "64", memory: 256Gi }
+#   disruption:
+#     consolidationPolicy: WhenEmptyOrUnderutilized
+#     consolidateAfter: 5m
+#     budgets:
+#       - nodes: "10%"
+nodePools: []

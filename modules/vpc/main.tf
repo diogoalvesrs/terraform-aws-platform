@@ -66,11 +66,13 @@ resource "aws_subnet" "app" {
   availability_zone       = var.availability_zones[count.index]
   map_public_ip_on_launch = false
 
+  # app_subnet_tags vem por último para a stack acrescentar tags só nesta camada
+  # (ex.: karpenter.sh/discovery, que o Karpenter usa para escolher as subnets).
   tags = merge(local.tags, {
     Name                              = "${var.name}-app-${var.availability_zones[count.index]}"
     Tier                              = "app"
     "kubernetes.io/role/internal-elb" = "1"
-  })
+  }, var.app_subnet_tags)
 }
 
 resource "aws_subnet" "data" {

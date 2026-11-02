@@ -63,3 +63,9 @@ variable "internal_zone_name" {
   type        = string
   default     = "internal.example.com"
 }
+
+variable "eks_cluster_name" {
+  description = "Cluster EKS do ambiente (stack eks). Vai na tag karpenter.sh/discovery das subnets app."
+  type        = string
+  default     = "acme-producao-eks"
+}

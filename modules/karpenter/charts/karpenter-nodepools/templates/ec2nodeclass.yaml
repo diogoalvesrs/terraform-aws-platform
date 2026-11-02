@@ -1,0 +1,31 @@
+{{- $nc := .Values.ec2NodeClass }}
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: {{ $nc.name }}
+spec:
+  role: {{ required "ec2NodeClass.role é obrigatório" $nc.role | quote }}
+  amiSelectorTerms:
+    - alias: {{ $nc.amiAlias | quote }}
+  subnetSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: {{ required "clusterName é obrigatório" .Values.clusterName | quote }}
+  securityGroupSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: {{ .Values.clusterName | quote }}
+  metadataOptions:
+    httpEndpoint: {{ $nc.metadataOptions.httpEndpoint }}
+    httpProtocolIPv6: {{ $nc.metadataOptions.httpProtocolIPv6 }}
+    httpPutResponseHopLimit: {{ $nc.metadataOptions.httpPutResponseHopLimit }}
+    httpTokens: {{ $nc.metadataOptions.httpTokens }}
+  blockDeviceMappings:
+    - deviceName: {{ $nc.blockDevice.deviceName }}
+      ebs:
+        volumeSize: {{ $nc.blockDevice.volumeSize }}
+        volumeType: {{ $nc.blockDevice.volumeType }}
+        encrypted: {{ $nc.blockDevice.encrypted }}
+        deleteOnTermination: {{ $nc.blockDevice.deleteOnTermination }}
+  {{- with $nc.tags }}
+  tags:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}

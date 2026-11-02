@@ -27,3 +27,28 @@ output "configure_kubectl" {
   description = "Comando para atualizar o kubeconfig."
   value       = "aws eks --region ${var.aws_region} update-kubeconfig --name ${module.eks.cluster_name}"
 }
+
+output "cluster_arn" {
+  description = "ARN do cluster."
+  value       = module.eks.cluster_arn
+}
+
+output "cluster_version" {
+  description = "Versão do Kubernetes do cluster (conferir a matriz de compatibilidade do Karpenter)."
+  value       = module.eks.cluster_version
+}
+
+output "cluster_certificate_authority_data" {
+  description = "CA do cluster em base64, para os providers helm e kubernetes das outras stacks."
+  value       = module.eks.cluster_certificate_authority_data
+}
+
+output "cluster_security_group_id" {
+  description = "Security group do control plane criado pelo módulo."
+  value       = module.eks.cluster_security_group_id
+}
+
+output "system_node_group_iam_role_arn" {
+  description = "Role IAM dos nós do node group system."
+  value       = module.eks.eks_managed_node_groups["system"].iam_role_arn
+}

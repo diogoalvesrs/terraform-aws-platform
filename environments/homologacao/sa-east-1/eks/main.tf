@@ -47,9 +47,9 @@ module "eks" {
   cluster_name    = local.cluster_name
   cluster_version = local.cluster_version
 
-  # API do cluster só pelo endpoint privado: a VPC não tem IP público nem IGW.
-  # O acesso de fora (CI, VPN) chega pela rede compartilhada até o vpc_cidr
-  # (regra cluster_api_from_vpc abaixo).
+  # API do cluster só pelo endpoint privado (nenhum acesso pela internet).
+  # O Atlantis, a CI e a VPN chegam pela rede compartilhada (peering): regra
+  # cluster_api_from_shared_network abaixo. De dentro da VPC: cluster_api_from_vpc.
   cluster_endpoint_private_access = true
   cluster_endpoint_public_access  = false
 
@@ -124,8 +124,26 @@ module "eks" {
   subnet_ids               = data.terraform_remote_state.network.outputs.app_subnet_ids
   control_plane_subnet_ids = data.terraform_remote_state.network.outputs.app_subnet_ids
 
+  # Tag de descoberta do Karpenter só no security group dos nós (não no do
+  # cluster): o EC2NodeClass seleciona por karpenter.sh/discovery = nome do
+  # cluster, e os nós do Karpenter ficam com as mesmas regras dos nós system.
+  node_security_group_tags = {
+    "karpenter.sh/discovery" = local.cluster_name
+  }
+
+  # Só o node group system fica no EKS. As aplicações rodam em nós criados pelo
+  # Karpenter (stack karpenter), que escolhe tipo e tamanho por demanda,
+  # prefere Spot e remove nós ociosos.
   eks_managed_node_groups = {
-    # Nos ON_DEMAND (Graviton) reservados para addons criticos via taint.
+    # Nós ON_DEMAND (Graviton), pequenos e estáveis, para os addons (CoreDNS,
+    # EBS CSI, Pod Identity) e o controller do Karpenter, que não pode rodar em
+    # nó criado por ele mesmo. Homologação fica com 1 nó (sem redundância, por
+    # custo); produção mantém 2, em zonas diferentes.
+    #
+    # Taint CriticalAddonsOnly: só entra aqui quem tolera o taint. CoreDNS,
+    # EBS CSI controller e Karpenter já trazem essa toleration por padrão, e os
+    # DaemonSets (vpc-cni, kube-proxy, pod identity agent) toleram todos os
+    # taints. As aplicações não toleram e vão para os nós do Karpenter.
     system = {
       ami_type       = "AL2023_ARM_64_STANDARD"
       instance_types = ["t4g.medium", "t4g.large", "m7g.large"]
@@ -159,49 +177,6 @@ module "eks" {
       use_custom_launch_template = true
       launch_template_id         = aws_launch_template.system.id
       launch_template_version    = aws_launch_template.system.latest_version
-    }
-
-    # Nos SPOT para as aplicacoes, com varios tipos para reduzir interrupcoes.
-    # Homologacao usa tamanho large (2 vCPU) e disco menor; a arquitetura x86
-    # continua igual a de producao para testar as mesmas imagens.
-    apps = {
-      ami_type       = "AL2023_x86_64_STANDARD"
-      instance_types = ["c6i.large", "c6a.large", "c5.large", "m6i.large", "m6a.large"]
-      capacity_type  = "SPOT"
-
-      min_size     = var.apps_node_group.min_size
-      max_size     = var.apps_node_group.max_size
-      desired_size = var.apps_node_group.desired_size
-
-      update_config = { max_unavailable_percentage = 33 }
-
-      labels = {
-        workload = "apps"
-      }
-
-      iam_role_additional_policies = {
-        AmazonSSMManagedInstanceCore = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
-      }
-
-      block_device_mappings = {
-        xvda = {
-          device_name = "/dev/xvda"
-          ebs = {
-            volume_size           = 30
-            volume_type           = "gp3"
-            encrypted             = true
-            delete_on_termination = true
-          }
-        }
-      }
-
-      # IMDSv2 com hop limit 1: os pods de aplicação não alcançam o IMDS do nó e
-      # obtêm credenciais só por IRSA ou Pod Identity.
-      metadata_options = {
-        http_endpoint               = "enabled"
-        http_tokens                 = "required"
-        http_put_response_hop_limit = 1
-      }
     }
   }
 }
@@ -253,6 +228,16 @@ resource "aws_vpc_security_group_ingress_rule" "cluster_api_from_vpc" {
   description       = "HTTPS para a API do cluster a partir da VPC"
   security_group_id = module.eks.cluster_security_group_id
   cidr_ipv4         = data.terraform_remote_state.network.outputs.vpc_cidr
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+}
+
+# Atlantis, CI e VPN ficam na rede compartilhada e chegam pelo peering.
+resource "aws_vpc_security_group_ingress_rule" "cluster_api_from_shared_network" {
+  description       = "HTTPS para a API do cluster a partir da rede compartilhada (peering)"
+  security_group_id = module.eks.cluster_security_group_id
+  cidr_ipv4         = var.shared_network_cidr
   ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443

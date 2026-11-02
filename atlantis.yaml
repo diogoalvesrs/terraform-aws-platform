@@ -2,7 +2,7 @@
 # Cada stack é um projeto. O when_modified inclui os módulos locais usados (também os indiretos,
 # como o finops-tags), para que um PR que só altera modules/<x> planeje as stacks que dependem dele.
 # execution_order_group garante a ordem de apply entre camadas: rede e organização primeiro,
-# depois monitoring, DNS e IAM, depois dados e EKS, por último quem consome essas saídas.
+# depois monitoring, DNS e IAM, depois dados e EKS, depois Karpenter e quem consome essas saídas.
 # A pasta bootstrap/ não é um projeto: cria o bucket de state e roda uma vez por conta, com backend local.
 version: 3
 automerge: true
@@ -145,6 +145,20 @@ projects:
         - ".terraform.lock.hcl"
         - "../../../../modules/elasticache-valkey/**/*"
         - "../../../../modules/finops-tags/**/*"
+
+  - name: homologacao-sa-east-1-karpenter
+    dir: environments/homologacao/sa-east-1/karpenter
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    execution_order_group: 4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/finops-tags/**/*"
+        - "../../../../modules/karpenter/**/*"
 
   - name: homologacao-sa-east-1-lambda
     dir: environments/homologacao/sa-east-1/lambda
@@ -402,6 +416,20 @@ projects:
         - ".terraform.lock.hcl"
         - "../../../../modules/elasticache-valkey/**/*"
         - "../../../../modules/finops-tags/**/*"
+
+  - name: producao-sa-east-1-karpenter
+    dir: environments/producao/sa-east-1/karpenter
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    execution_order_group: 4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/finops-tags/**/*"
+        - "../../../../modules/karpenter/**/*"
 
   - name: producao-sa-east-1-lambda
     dir: environments/producao/sa-east-1/lambda

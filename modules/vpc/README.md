@@ -49,6 +49,7 @@ VPC com as cargas só em subnets privadas e saída para a internet por um NAT Ga
 | `flow_logs_destination` | `s3` ou `cloud-watch-logs` | `s3` |
 | `flow_logs_traffic_type` | `ALL`, `ACCEPT` ou `REJECT` | `ALL` |
 | `flow_logs_retention_days` | Retenção em dias (mínimo 1) | `90` |
+| `app_subnet_tags` | Tags extras só nas subnets da camada app (ex.: `karpenter.sh/discovery`) | `{}` |
 
 ## Saídas principais
 

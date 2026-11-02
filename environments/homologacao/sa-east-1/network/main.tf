@@ -21,6 +21,13 @@ module "vpc" {
   # Saída para a internet: um NAT Gateway único para todas as zonas (FinOps).
   enable_nat_gateway = true
 
+  # Tag de descoberta do Karpenter só nas subnets app: o EC2NodeClass escolhe
+  # as subnets dos nós por karpenter.sh/discovery = nome do cluster, então os
+  # nós nunca caem na camada data nem na subnet pública do NAT.
+  app_subnet_tags = {
+    "karpenter.sh/discovery" = var.eks_cluster_name
+  }
+
   # Acesso à rede compartilhada.
   organization_id = var.organization_id
   peering = {

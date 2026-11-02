@@ -57,7 +57,7 @@ variable "sso_access_role_arn" {
 }
 
 variable "system_node_group" {
-  description = "Dimensionamento do node group de sistema."
+  description = "Dimensionamento do node group system (ON_DEMAND, addons e controller do Karpenter). As aplicações rodam nos nós do Karpenter."
   type = object({
     min_size     = number
     max_size     = number
@@ -70,16 +70,8 @@ variable "system_node_group" {
   }
 }
 
-variable "apps_node_group" {
-  description = "Dimensionamento do node group de aplicacoes (SPOT)."
-  type = object({
-    min_size     = number
-    max_size     = number
-    desired_size = number
-  })
-  default = {
-    min_size     = 2
-    max_size     = 12
-    desired_size = 2
-  }
+variable "shared_network_cidr" {
+  description = "CIDR da rede compartilhada (peering), de onde o Atlantis, a CI e a VPN acessam a API privada do cluster."
+  type        = string
+  default     = "10.0.0.0/16"
 }

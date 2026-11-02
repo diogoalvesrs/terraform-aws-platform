@@ -12,12 +12,12 @@ Infraestrutura AWS como código para uma plataforma de aplicações em Kubernete
 ├── modules/                       # módulos reutilizáveis
 │   ├── api-gateway  cloudfront-s3  dlm  dynamodb  ec2  ecr
 │   ├── eks/{crossplane,fck-nat}  eks-hardening-pipeline
-│   ├── elasticache-redis  elasticache-valkey  finops-tags  irsa
+│   ├── elasticache-redis  elasticache-valkey  finops-tags  irsa  karpenter
 │   └── rds  s3  secrets-manager  sns  sqs  vpc
 ├── environments/
 │   ├── producao/                  # conta 111111111111
 │   │   ├── global/{cloudfront-s3,dns,iam}
-│   │   └── sa-east-1/{network,eks,rds,elasticache,sqs,sns,s3,ecr,
+│   │   └── sa-east-1/{network,eks,karpenter,rds,elasticache,sqs,sns,s3,ecr,
 │   │                  secrets-manager,dynamodb,ec2,api-gateway,lambda,
 │   │                  backups,waf,monitoring}
 │   └── homologacao/               # conta 222222222222, mesma estrutura com tamanhos menores
@@ -92,6 +92,16 @@ Cada ambiente tem uma VPC criada pelo módulo `vpc` na stack `network`. Todas as
 | Produção mantém Multi-AZ, réplica, backups de 7 dias e alarmes | resiliência e rastreio sem exagero |
 | Tags padrão (`finops-tags` e `default_tags`) em todos os recursos | custo separado por ambiente, dono e centro de custo |
 | Lock do state no S3, sem DynamoDB | um recurso a menos |
+
+## Karpenter
+
+Os nós das aplicações são criados pelo [Karpenter](https://karpenter.sh/) (módulo `karpenter`, stack `karpenter` de cada ambiente). O EKS mantém só o node group `system`, pequeno e ON_DEMAND (2 nós em zonas diferentes em produção, 1 em homologação), com taint `CriticalAddonsOnly` para os addons e o controller do Karpenter.
+
+- **O que faz:** cria o nó EC2 que cabe nos pods pendentes, escolhendo entre vários tipos de instância, e remove ou troca por menores os nós vazios ou subutilizados (consolidação).
+- **Por que reduz custo:** prefere Spot, escolhe o tipo mais barato que atende à carga, não deixa nó ocioso esperando o scale down de um Auto Scaling Group e tem teto de CPU e memória por NodePool.
+- **Resiliência em produção:** NodePool `apps` com `spot` e `on-demand`: quando falta capacidade Spot, o Karpenter usa on-demand automaticamente. A fila SQS de interrupção drena o nó antes de a AWS retomar o Spot, no máximo 10% dos nós mudam ao mesmo tempo e o controller roda em 2 réplicas nos nós `system`. Homologação usa só Spot, com teto baixo e consolidação em 30 segundos.
+- **Endpoint privado:** o provider `helm` da stack fala com a API do cluster, que é só privada. O Atlantis precisa rodar dentro da VPC ou na rede compartilhada (peering); a stack `eks` libera a porta 443 do control plane para as duas origens (`cluster_api_from_vpc` e `cluster_api_from_shared_network`).
+- **Migração de um cluster com node group de aplicações:** em PRs separados, para nenhum pod ficar sem nó. Primeiro `network` e `eks` (tags de descoberta e outputs, mantendo o node group antigo), depois `karpenter`, e só então o PR que remove o node group antigo.
 
 ## Destaques
 

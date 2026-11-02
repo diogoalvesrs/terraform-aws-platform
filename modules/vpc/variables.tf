@@ -132,3 +132,9 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "app_subnet_tags" {
+  description = "Tags extras só nas subnets da camada app (ex.: karpenter.sh/discovery = nome do cluster EKS)."
+  type        = map(string)
+  default     = {}
+}
