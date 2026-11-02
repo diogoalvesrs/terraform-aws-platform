@@ -1,0 +1,463 @@
+# Configuração do Atlantis para este repositório (repo-level).
+# Cada stack é um projeto. O when_modified inclui os módulos locais usados,
+# para que um PR que só altera modules/<x> ainda planeje as stacks que dependem dele.
+# O autodiscover continua ligado para pegar stacks novas que ainda não estão listadas aqui.
+version: 3
+automerge: true
+parallel_plan: false
+parallel_apply: true
+autodiscover:
+  mode: enabled
+
+projects:
+  - name: homologacao-global-cloudfront-s3
+    dir: environments/homologacao/global/cloudfront-s3
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/cloudfront-s3/**/*"
+
+  - name: homologacao-global-dns
+    dir: environments/homologacao/global/dns
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+  - name: homologacao-global-iam
+    dir: environments/homologacao/global/iam
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+  - name: homologacao-sa-east-1-api-gateway
+    dir: environments/homologacao/sa-east-1/api-gateway
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/api-gateway/**/*"
+
+  - name: homologacao-sa-east-1-backups
+    dir: environments/homologacao/sa-east-1/backups
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/dlm/**/*"
+
+  - name: homologacao-sa-east-1-dynamodb
+    dir: environments/homologacao/sa-east-1/dynamodb
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/dynamodb/**/*"
+
+  - name: homologacao-sa-east-1-ec2
+    dir: environments/homologacao/sa-east-1/ec2
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/ec2/**/*"
+
+  - name: homologacao-sa-east-1-ecr
+    dir: environments/homologacao/sa-east-1/ecr
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/ecr/**/*"
+
+  - name: homologacao-sa-east-1-eks
+    dir: environments/homologacao/sa-east-1/eks
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/irsa/**/*"
+
+  - name: homologacao-sa-east-1-elasticache
+    dir: environments/homologacao/sa-east-1/elasticache
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/elasticache-valkey/**/*"
+
+  - name: homologacao-sa-east-1-lambda
+    dir: environments/homologacao/sa-east-1/lambda
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+  - name: homologacao-sa-east-1-monitoring
+    dir: environments/homologacao/sa-east-1/monitoring
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+  - name: homologacao-sa-east-1-network
+    dir: environments/homologacao/sa-east-1/network
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+  - name: homologacao-sa-east-1-rds
+    dir: environments/homologacao/sa-east-1/rds
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/rds/**/*"
+
+  - name: homologacao-sa-east-1-s3
+    dir: environments/homologacao/sa-east-1/s3
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/s3/**/*"
+
+  - name: homologacao-sa-east-1-secrets-manager
+    dir: environments/homologacao/sa-east-1/secrets-manager
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/secrets-manager/**/*"
+
+  - name: homologacao-sa-east-1-sns
+    dir: environments/homologacao/sa-east-1/sns
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/sns/**/*"
+
+  - name: homologacao-sa-east-1-sqs
+    dir: environments/homologacao/sa-east-1/sqs
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/sqs/**/*"
+
+  - name: homologacao-sa-east-1-waf
+    dir: environments/homologacao/sa-east-1/waf
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: homologacao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+  - name: producao-global-cloudfront-s3
+    dir: environments/producao/global/cloudfront-s3
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/cloudfront-s3/**/*"
+
+  - name: producao-global-dns
+    dir: environments/producao/global/dns
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+  - name: producao-global-iam
+    dir: environments/producao/global/iam
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+  - name: producao-sa-east-1-api-gateway
+    dir: environments/producao/sa-east-1/api-gateway
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/api-gateway/**/*"
+
+  - name: producao-sa-east-1-backups
+    dir: environments/producao/sa-east-1/backups
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/dlm/**/*"
+
+  - name: producao-sa-east-1-dynamodb
+    dir: environments/producao/sa-east-1/dynamodb
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/dynamodb/**/*"
+
+  - name: producao-sa-east-1-ec2
+    dir: environments/producao/sa-east-1/ec2
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/ec2/**/*"
+
+  - name: producao-sa-east-1-ecr
+    dir: environments/producao/sa-east-1/ecr
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/ecr/**/*"
+
+  - name: producao-sa-east-1-eks
+    dir: environments/producao/sa-east-1/eks
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/irsa/**/*"
+
+  - name: producao-sa-east-1-elasticache
+    dir: environments/producao/sa-east-1/elasticache
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/elasticache-valkey/**/*"
+
+  - name: producao-sa-east-1-lambda
+    dir: environments/producao/sa-east-1/lambda
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+  - name: producao-sa-east-1-monitoring
+    dir: environments/producao/sa-east-1/monitoring
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+  - name: producao-sa-east-1-network
+    dir: environments/producao/sa-east-1/network
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+  - name: producao-sa-east-1-rds
+    dir: environments/producao/sa-east-1/rds
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/rds/**/*"
+
+  - name: producao-sa-east-1-s3
+    dir: environments/producao/sa-east-1/s3
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/s3/**/*"
+
+  - name: producao-sa-east-1-secrets-manager
+    dir: environments/producao/sa-east-1/secrets-manager
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/secrets-manager/**/*"
+
+  - name: producao-sa-east-1-sns
+    dir: environments/producao/sa-east-1/sns
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/sns/**/*"
+
+  - name: producao-sa-east-1-sqs
+    dir: environments/producao/sa-east-1/sqs
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../../modules/sqs/**/*"
+
+  - name: producao-sa-east-1-waf
+    dir: environments/producao/sa-east-1/waf
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+  - name: management-organizations
+    dir: management/organizations
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+  - name: management-security
+    dir: management/security
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+  - name: management-sso
+    dir: management/sso
+    workspace: default
+    terraform_version: v1.10.5
+    workflow: producao
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+
+workflows:
+  homologacao:
+    plan:
+      steps:
+        - init
+        - plan
+  producao:
+    plan:
+      steps:
+        - init
+        - plan:
+            extra_args: ["-lock-timeout=5m"]
+    apply:
+      steps:
+        - apply

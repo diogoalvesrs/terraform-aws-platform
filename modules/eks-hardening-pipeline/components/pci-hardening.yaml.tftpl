@@ -1,0 +1,142 @@
+name: pci-hardening
+description: Baixa o script de hardening do S3, executa e valida os controles de baseline.
+schemaVersion: 1.0
+
+phases:
+  - name: build
+    steps:
+      - name: DownloadHardeningScript
+        action: S3Download
+        inputs:
+          - source: s3://${bucket}/${key}
+            destination: /tmp/hardening.sh
+
+      - name: RunHardeningScript
+        action: ExecuteBash
+        inputs:
+          commands:
+            - chmod +x /tmp/hardening.sh
+            - export PCI_TRUSTED_CIDRS="${trusted_cidrs}"
+            - export PCI_LOG_GROUP_PREFIX="${log_group_prefix}"
+            - sudo -E /tmp/hardening.sh
+
+  - name: validate
+    steps:
+      - name: PciBaselineChecks
+        action: ExecuteBash
+        inputs:
+          commands:
+            - |
+              set -euo pipefail
+              fail=0
+
+              check() {
+                if eval "$2"; then
+                  echo "[PASS] $1"
+                else
+                  echo "[FAIL] $1"
+                  fail=1
+                fi
+              }
+
+              # O reboot interno do Image Builder entre build e validate concorre com o
+              # nftables.service (oneshot, sem ordenação garantida em relação ao agente SSM).
+              # Dá até 2 minutos para o ruleset aparecer antes de marcar falha.
+              check_with_retry() {
+                local label="$1" cmd="$2" max_attempts=24 attempt=1
+                while [ "$attempt" -le "$max_attempts" ]; do
+                  if eval "$cmd"; then
+                    echo "[PASS] $label (tentativa $attempt/$max_attempts)"
+                    return
+                  fi
+                  sleep 5
+                  attempt=$((attempt + 1))
+                done
+                echo "[FAIL] $label (sem sucesso após $max_attempts tentativas)"
+                fail=1
+              }
+
+              # ---- presença e configuração básica ----
+              check "SSH PermitRootLogin desabilitado" \
+                '! grep -riqE "^\s*PermitRootLogin\s+yes" /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null'
+              check "SSH PasswordAuthentication desabilitado" \
+                '! grep -riqE "^\s*PasswordAuthentication\s+yes" /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null'
+              check "auditd instalado" 'rpm -q audit >/dev/null 2>&1'
+              check_with_retry "nftables com ruleset carregado (chain input)" \
+                'nft list ruleset 2>/dev/null | grep -q "hook input"'
+              check "chronyd habilitado" 'systemctl is-enabled chronyd.service >/dev/null 2>&1'
+              check "ClamAV instalado" 'command -v clamscan >/dev/null 2>&1'
+              check "CloudWatch Agent instalado" 'rpm -q amazon-cloudwatch-agent >/dev/null 2>&1'
+              check "kernel.randomize_va_space = 2" \
+                '[ "$(sysctl -n kernel.randomize_va_space 2>/dev/null)" = "2" ]'
+
+              # ---- controles efetivos (não só presença de pacote) ----
+              # '%' não escapado no crontab trunca o comando e o scan nunca roda.
+              check "crontab sem % desprotegido" '! grep -qE "[^\\]%" /var/spool/cron/root'
+              check "cron do ClamAV chama o wrapper" \
+                'grep -q "/usr/local/bin/clamav-scan-wrapper.sh" /var/spool/cron/root'
+              check "bases do ClamAV presentes" \
+                '[ -s /var/lib/clamav/daily.cvd ] || [ -s /var/lib/clamav/daily.cld ]'
+
+              # O código de retorno do instalador não prova nada; o status dos daemons prova.
+              check "OSSEC daemons principais no ar" \
+                '! /var/ossec/bin/ossec-control status | grep -qE "^ossec-(analysisd|logcollector|syscheckd|monitord) not running"'
+              check "OSSEC sem erro de regra no log" \
+                '! grep -qiE "ERROR.*(rules|XMLERR)" /var/ossec/logs/ossec.log'
+              check "update-ossec.sh valida daemons após o update" \
+                'grep -q "daemons down after update" /var/ossec-hids/update-ossec.sh'
+
+              # auditd ativo só com '-a never,task' não gera trilha (PCI requisito 10).
+              check "auditd com regras efetivas" '[ "$(auditctl -l | grep -vc never,task)" -gt 0 ]'
+
+              # is-active não prova que a métrica chega ao CloudWatch.
+              check "collectd com plugin network para 127.0.0.1:25826" \
+                'grep -rqsE "^[[:space:]]*Server[[:space:]]+\"127[.]0[.]0[.]1\"[[:space:]]+\"25826\"" /etc/collectd.d/ /etc/collectd.conf'
+              check "collectd -t aceita a configuração" 'collectd -t >/dev/null 2>&1'
+              check "CloudWatch Agent escutando collectd em udp/25826" \
+                'ss -lunp 2>/dev/null | grep -q ":25826 "'
+              check "CloudWatch Agent com configuração aplicada (toml)" \
+                '[ -s /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.toml ]'
+              check "nenhum marcador __LOG_GROUP_PREFIX__ na config do CloudWatch Agent" \
+                '! grep -rq "__LOG_GROUP_PREFIX__" /opt/aws/amazon-cloudwatch-agent/etc/'
+
+              # O módulo cc_selinux do cloud-init falha com SELINUX=disabled.
+              check "módulo selinux removido de cloud_init_modules" \
+                '! grep -qE "^[[:space:]]*-[[:space:]]*selinux[[:space:]]*$" /etc/cloud/cloud.cfg'
+
+              # Nenhuma credencial embutida na imagem.
+              check "nenhuma authorized_keys estática" \
+                '! ls /root/.ssh/authorized_keys /home/*/.ssh/authorized_keys >/dev/null 2>&1'
+
+              # Errar o CIDR deixa o node inacessível para kubelet, webhooks e CoreDNS.
+              # Na instância de build o IMDS está sempre disponível, então aqui a falha é dura.
+              # '|| true' porque set -e abortaria antes da checagem se o curl falhasse.
+              imds_token=$(curl -s --max-time 5 -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' || true)
+              imds_mac=$(curl -s --max-time 5 -H "X-aws-ec2-metadata-token: $imds_token" http://169.254.169.254/latest/meta-data/mac || true)
+              vpc_cidr=$(curl -s --max-time 5 -H "X-aws-ec2-metadata-token: $imds_token" "http://169.254.169.254/latest/meta-data/network/interfaces/macs/$imds_mac/vpc-ipv4-cidr-block" || true)
+              check "IMDSv2 respondeu com o CIDR da VPC" '[ -n "$vpc_cidr" ]'
+              check "nftables libera o CIDR da VPC local ($vpc_cidr)" \
+                'nft list chain inet filter input | grep -q "ip saddr $vpc_cidr accept"'
+
+              # Serviços habilitados no boot.
+              for svc in chronyd crond nftables rsyslog auditd amazon-cloudwatch-agent collectd; do
+                check "$svc habilitado" "systemctl is-enabled $svc >/dev/null 2>&1"
+              done
+
+              # Nenhuma unidade em falha. nodeadm-config/nodeadm-run falham aqui por desenho:
+              # a instância de build não tem user data do EKS e não entra em cluster.
+              check "nenhuma unidade systemd em falha (exceto nodeadm-*, esperado fora do EKS)" \
+                '[ "$(systemctl --failed --no-legend | grep -vc nodeadm)" -eq 0 ]'
+
+              if systemctl is-active sshd >/dev/null 2>&1; then
+                echo "[INFO] sshd ativo (PCI_DISABLE_SSHD=false, padrão)"
+              else
+                echo "[INFO] sshd inativo ou mascarado (PCI_DISABLE_SSHD=true)"
+              fi
+
+              if [ "$fail" -ne 0 ]; then
+                echo "Uma ou mais checagens de baseline falharam."
+                exit 1
+              fi
+
+              echo "Todas as checagens de baseline passaram."

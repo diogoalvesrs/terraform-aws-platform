@@ -1,0 +1,9 @@
+# Exemplo de configuração do lado do servidor do Atlantis (repos.yaml).
+# Fica no servidor, não neste repositório; está aqui como referência.
+repos:
+  - id: /.*/
+    allowed_overrides: [workflow, apply_requirements, delete_source_branch_on_merge]
+    allow_custom_workflows: true
+    apply_requirements: [approved, mergeable, undiverged]
+    import_requirements: [approved, mergeable]
+    delete_source_branch_on_merge: true
