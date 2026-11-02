@@ -18,20 +18,9 @@ output "invoke_url" {
   value       = aws_api_gateway_stage.this.invoke_url
 }
 
-output "api_key_id" {
-  description = "ID da API key criada."
-  value       = aws_api_gateway_api_key.this.id
-}
-
-output "api_key_value" {
-  description = "Valor da API key (sensível)."
-  value       = aws_api_gateway_api_key.this.value
-  sensitive   = true
-}
-
-output "usage_plan_id" {
-  description = "ID do usage plan."
-  value       = aws_api_gateway_usage_plan.this.id
+output "access_log_group_name" {
+  description = "Log group dos access logs do stage."
+  value       = aws_cloudwatch_log_group.access.name
 }
 
 output "custom_domain_regional_domain_name" {

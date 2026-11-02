@@ -24,13 +24,13 @@ variable "terraform_role_arn" {
 variable "finops_owner" {
   description = "Grupo dono dos recursos (tag FinOps)."
   type        = string
-  default     = "platform-team@example.com"
+  default     = "platform-team"
 }
 
 variable "finops_env" {
   description = "Ambiente normalizado para as tags FinOps."
   type        = string
-  default     = "homolog"
+  default     = "homologacao"
 }
 
 variable "finops_cost_center" {
@@ -40,7 +40,7 @@ variable "finops_cost_center" {
 }
 
 variable "retain_count" {
-  description = "Quantidade de snapshots diarios mantidos por volume."
+  description = "Quantidade de snapshots diarios mantidos por volume (homologacao: so o ultimo)."
   type        = number
-  default     = 3
+  default     = 1
 }

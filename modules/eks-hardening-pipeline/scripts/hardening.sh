@@ -1,12 +1,12 @@
 #!/bin/bash
 #
-# Hardening de nodes EKS (Amazon Linux 2 e Amazon Linux 2023), alinhado a CIS e PCI DSS.
-# Executado pelo EC2 Image Builder (component pci-hardening) na instância de build.
+# Hardening de nodes EKS (Amazon Linux 2 e Amazon Linux 2023), alinhado ao CIS Benchmark.
+# Executado pelo EC2 Image Builder (component os-hardening) na instância de build.
 # Idempotente: pode rodar mais de uma vez na mesma máquina.
 
 set -euo pipefail
 
-LOG_FILE="/var/log/pci-hardening.log"
+LOG_FILE="/var/log/os-hardening.log"
 mkdir -p "$(dirname "$LOG_FILE")"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
@@ -19,22 +19,22 @@ log() {
 ###############################################################################
 # Parâmetros de ambiente (exportados pelo component do Image Builder)
 #
-#   PCI_TRUSTED_CIDRS     CIDRs liberados no firewall do node (CIDR da VPC do ambiente)
-#   PCI_LOG_GROUP_PREFIX  prefixo dos log groups do CloudWatch Agent
-#   PCI_DISABLE_SSHD      true desabilita o sshd e fecha a porta 22
-#   PCI_TIMEZONE          fuso horário do node
+#   HARDENING_TRUSTED_CIDRS     CIDRs liberados no firewall do node (CIDR da VPC do ambiente)
+#   HARDENING_LOG_GROUP_PREFIX  prefixo dos log groups do CloudWatch Agent
+#   HARDENING_DISABLE_SSHD      true desabilita o sshd e fecha a porta 22
+#   HARDENING_TIMEZONE          fuso horário do node
 #
 # Errar o CIDR deixa o node inacessível para kubelet, webhooks, CoreDNS e targets
 # de load balancer; só o SSH sobra, porque tem regra própria.
 ###############################################################################
-TRUSTED_CIDRS="${PCI_TRUSTED_CIDRS:-10.10.0.0/16}"
-LOG_GROUP_PREFIX="${PCI_LOG_GROUP_PREFIX:-acme-eks-nodes}"
-TIMEZONE="${PCI_TIMEZONE:-America/Sao_Paulo}"
+TRUSTED_CIDRS="${HARDENING_TRUSTED_CIDRS:-10.10.0.0/16}"
+LOG_GROUP_PREFIX="${HARDENING_LOG_GROUP_PREFIX:-acme-eks-nodes}"
+TIMEZONE="${HARDENING_TIMEZONE:-America/Sao_Paulo}"
 
 # Padrão 'false': o fluxo de SSH sobre SSM (AWS-StartSSHSession) depende do sshd.
 # Sessões do Session Manager e Run Command não dependem. Validar em homologação
 # antes de tornar padrão.
-DISABLE_SSHD="${PCI_DISABLE_SSHD:-false}"
+DISABLE_SSHD="${HARDENING_DISABLE_SSHD:-false}"
 
 if [[ -r /etc/os-release ]]; then
   # shellcheck disable=SC1091
@@ -266,7 +266,7 @@ else
   fi
 
   if [[ "$DISABLE_SSHD" == "true" ]]; then
-    NFT_SSH_RULE="    # porta 22 fechada (PCI_DISABLE_SSHD=true)"
+    NFT_SSH_RULE="    # porta 22 fechada (HARDENING_DISABLE_SSHD=true)"
   else
     NFT_SSH_RULE="    ct state new tcp dport 22 accept"
   fi
@@ -517,13 +517,13 @@ if grep -qE '[^\\]%' /var/spool/cron/root; then
 fi
 
 ###############################################################################
-# auditd: regras de auditoria (PCI requisito 10)
+# auditd: regras da trilha de auditoria
 # A regra padrão '-a never,task' não gera trilha nenhuma.
 ###############################################################################
 log INFO "Configurando auditd..."
 $PKG_MGR install -y audit || log WARN "Falha ao instalar audit."
 mkdir -p /etc/audit/rules.d
-cat >/etc/audit/rules.d/50-pci.rules <<'EOF_AUDIT'
+cat >/etc/audit/rules.d/50-hardening.rules <<'EOF_AUDIT'
 ## Managed by hardening.sh - do not edit manually
 -w /etc/passwd  -p wa -k identity
 -w /etc/shadow  -p wa -k identity
@@ -539,7 +539,7 @@ cat >/etc/audit/rules.d/50-pci.rules <<'EOF_AUDIT'
 -w /usr/bin/sudo -p x -k privileged
 -a always,exit -F arch=b64 -S execve -C uid!=euid -F euid=0 -k privesc
 EOF_AUDIT
-chmod 640 /etc/audit/rules.d/50-pci.rules
+chmod 640 /etc/audit/rules.d/50-hardening.rules
 
 # Regras imutáveis (-e 2) não são usadas: exigem reboot para qualquer ajuste.
 if command -v augenrules >/dev/null 2>&1; then

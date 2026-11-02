@@ -65,12 +65,26 @@ data "aws_iam_policy_document" "dlm_lifecycle" {
     actions = [
       "ec2:CreateSnapshot",
       "ec2:CreateSnapshots",
-      "ec2:DeleteSnapshot",
       "ec2:DescribeInstances",
       "ec2:DescribeVolumes",
       "ec2:DescribeSnapshots",
     ]
     resources = ["*"]
+  }
+
+  # Só apaga snapshots criados pelo DLM. A tag aws:dlm:lifecycle-policy-id é
+  # aplicada pelo próprio serviço e o prefixo aws: não pode ser gravado por
+  # usuários, então snapshots manuais ou de outras ferramentas ficam de fora.
+  statement {
+    effect    = "Allow"
+    actions   = ["ec2:DeleteSnapshot"]
+    resources = ["arn:aws:ec2:*::snapshot/*"]
+
+    condition {
+      test     = "Null"
+      variable = "aws:ResourceTag/aws:dlm:lifecycle-policy-id"
+      values   = ["false"]
+    }
   }
 
   statement {

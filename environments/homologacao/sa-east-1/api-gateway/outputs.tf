@@ -4,11 +4,11 @@ output "rest_api_id" {
 }
 
 output "invoke_url" {
-  description = "URL de invocacao do stage do ambiente."
+  description = "URL de invocacao do stage do ambiente (endpoint REGIONAL, aceita só chamadas vindas do IP do NAT do ambiente)."
   value       = "https://${data.aws_api_gateway_rest_api.this.id}.execute-api.${var.aws_region}.amazonaws.com/${var.environment}"
 }
 
-output "custom_domain" {
-  description = "Dominio customizado da API (o registro DNS no Route 53 nao e gerenciado aqui)."
-  value       = "notifications-api.hml.example.com"
+output "allowed_source_cidr" {
+  description = "Origem liberada na resource policy da API (IP do NAT do ambiente)."
+  value       = local.nat_source_cidr
 }

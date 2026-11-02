@@ -1,7 +1,15 @@
+# Relação com a VPC: nenhuma. Esta é a zona pública do domínio. A zona privada
+# (nomes internos como orders-db e orders-cache) fica na stack network, associada
+# à VPC.
+
 ################################################################################
 # Hosted zone pública
 ################################################################################
 
+# Subzona de example.com. A delegação (registro NS em example.com) fica na stack
+# producao/global/dns e usa o output name_servers desta stack: aplique esta
+# primeiro, atualize a variável homologacao_name_servers lá e só então a
+# validação DNS do certificado abaixo conclui.
 resource "aws_route53_zone" "public" {
   name    = var.domain_name
   comment = "Zona publica do ambiente ${var.environment}"

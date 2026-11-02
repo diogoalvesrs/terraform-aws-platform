@@ -50,6 +50,17 @@ variable "lifecycle_rules" {
   default     = []
 }
 
+variable "noncurrent_version_expiration_days" {
+  type        = number
+  description = "Dias até apagar versões não correntes (só com versioning_enabled). null desliga a regra."
+  default     = 90
+
+  validation {
+    condition     = var.noncurrent_version_expiration_days == null || try(var.noncurrent_version_expiration_days >= 1, false)
+    error_message = "noncurrent_version_expiration_days deve ser pelo menos 1 (ou null)."
+  }
+}
+
 variable "intelligent_tiering_enabled" {
   type        = bool
   description = "Habilita a configuração de Intelligent-Tiering (camadas de arquivamento)."

@@ -89,6 +89,29 @@ variable "valkey_engine_version" {
   default     = "8.2"
 }
 
+variable "snapshot_retention_limit" {
+  type        = number
+  description = "Dias de retenção dos snapshots automáticos. 0 desliga os snapshots."
+  default     = 1
+
+  validation {
+    condition     = var.snapshot_retention_limit >= 0 && var.snapshot_retention_limit <= 35
+    error_message = "snapshot_retention_limit deve estar entre 0 e 35."
+  }
+}
+
+variable "snapshot_window" {
+  type        = string
+  description = "Janela diária do snapshot (UTC, hh24:mi-hh24:mi, mínimo 60 minutos). Não pode sobrepor a maintenance_window."
+  default     = "03:00-04:00"
+}
+
+variable "maintenance_window" {
+  type        = string
+  description = "Janela semanal de manutenção (UTC, ddd:hh24:mi-ddd:hh24:mi)."
+  default     = "sun:05:00-sun:06:00"
+}
+
 variable "valkey_port" {
   type        = number
   description = "Porta em que o cache aceita conexões."
@@ -184,6 +207,24 @@ variable "cpu_threshold" {
   type        = number
   description = "Limite de CPU (%) para o alarme."
   default     = 80
+}
+
+variable "engine_cpu_threshold" {
+  type        = number
+  description = "Limite de EngineCPUUtilization (%), a CPU da thread principal do Valkey."
+  default     = 80
+}
+
+variable "evictions_threshold" {
+  type        = number
+  description = "Quantidade de evictions em 5 minutos que dispara o alarme."
+  default     = 100
+}
+
+variable "replication_lag_threshold" {
+  type        = number
+  description = "Atraso de replicação (segundos) que dispara o alarme. Só usado com réplica (num_cache_nodes > 1)."
+  default     = 30
 }
 
 variable "memory_usage_threshold" {

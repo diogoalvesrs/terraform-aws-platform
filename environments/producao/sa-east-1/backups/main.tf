@@ -1,3 +1,6 @@
+# Relação com a VPC: nenhuma. O DLM trabalha na API do EBS da conta, sem rede.
+# Os volumes da instância da stack ec2 (camada app da VPC) entram pela tag.
+
 # Snapshots diarios de EBS via Data Lifecycle Manager. Entram na politica os
 # volumes de instancias com a tag Backup = "1" (ex.: a instancia da stack ec2).
 module "dlm" {

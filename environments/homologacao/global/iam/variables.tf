@@ -19,5 +19,8 @@ variable "github_repository" {
 variable "github_subject_patterns" {
   description = "Padrões do claim sub aceitos no trust da role de deploy. Restrinja a branch ou environment do GitHub."
   type        = list(string)
-  default     = ["repo:acme/orders-api:ref:refs/heads/*"]
+  # Só jobs ligados ao environment homologacao do GitHub (com suas regras de
+  # proteção) assumem a role, como produção faz com environment:producao.
+  # Qualquer branch (refs/heads/*) daria acesso a quem consegue fazer push.
+  default = ["repo:acme/orders-api:environment:homologacao"]
 }

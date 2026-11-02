@@ -27,3 +27,8 @@ output "queue_dlq_url" {
   description = "URL da DLQ."
   value       = aws_sqs_queue.queue_dlq.url
 }
+
+output "queue_dlq_name" {
+  description = "Nome da DLQ."
+  value       = aws_sqs_queue.queue_dlq.name
+}

@@ -55,6 +55,11 @@ resource "aws_kms_alias" "cloudtrail" {
 
 resource "aws_s3_bucket" "cloudtrail" {
   bucket = local.bucket_name
+
+  # Trilha de auditoria da organização: nunca sai por um destroy acidental.
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_s3_bucket_ownership_controls" "cloudtrail" {
@@ -113,8 +118,11 @@ resource "aws_s3_bucket_lifecycle_configuration" "cloudtrail" {
       days = var.log_retention_days
     }
 
+    # Versões antigas (sobrescritas ou apagadas) expiram em 90 dias. O log
+    # atual fica 1 ano (log_retention_days); guardar cópias antigas por mais
+    # tempo só aumentaria o custo.
     noncurrent_version_expiration {
-      noncurrent_days = 30
+      noncurrent_days = 90
     }
   }
 }
@@ -139,7 +147,12 @@ resource "aws_s3_bucket_policy" "cloudtrail" {
         Principal = { Service = "cloudtrail.amazonaws.com" }
         Action    = "s3:GetBucketAcl"
         Resource  = aws_s3_bucket.cloudtrail.arn
-        Condition = { StringEquals = { "aws:SourceArn" = local.trail_arn } }
+        Condition = {
+          StringEquals = {
+            "aws:SourceAccount" = local.account_id
+            "aws:SourceArn"     = local.trail_arn
+          }
+        }
       },
       {
         Sid       = "CloudTrailGravaContaGerenciamento"

@@ -10,7 +10,7 @@ output "lambda_function_arn" {
 
 output "component_arn" {
   description = "ARN do component de hardening do Image Builder."
-  value       = aws_imagebuilder_component.pci_hardening.arn
+  value       = aws_imagebuilder_component.os_hardening.arn
 }
 
 output "infrastructure_configuration_arn" {

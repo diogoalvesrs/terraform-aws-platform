@@ -19,12 +19,6 @@ variable "aws_account_id" {
   }
 }
 
-variable "aws_region" {
-  type        = string
-  description = "Região AWS (informativo; a região efetiva vem do provider)."
-  default     = "sa-east-1"
-}
-
 variable "eks_cluster_name" {
   type        = string
   description = "Nome do cluster EKS cujo OIDC provider será confiado."

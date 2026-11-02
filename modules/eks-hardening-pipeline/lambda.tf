@@ -28,7 +28,7 @@ resource "aws_lambda_function" "orchestrator" {
       VERSIONS_AHEAD            = tostring(var.versions_ahead)
       AMI_ARCHITECTURE          = var.ami_architecture
       NAME_PREFIX               = var.name_prefix
-      COMPONENT_ARN             = aws_imagebuilder_component.pci_hardening.arn
+      COMPONENT_ARN             = aws_imagebuilder_component.os_hardening.arn
       INFRASTRUCTURE_CONFIG_ARN = aws_imagebuilder_infrastructure_configuration.this.arn
       KEEP_LAST_PER_VERSION     = tostring(var.keep_last_per_version)
       RESOURCE_TAGS_JSON        = jsonencode(local.tags)

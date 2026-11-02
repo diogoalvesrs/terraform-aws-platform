@@ -26,7 +26,6 @@ Pré-requisito: o cluster EKS precisa ter o OIDC provider registrado no IAM.
 | policy_json | Policy customizada em JSON | string | `null` | Não |
 | aws_managed_policy_arns | Policies gerenciadas a anexar | list(string) | `[]` | Não |
 | aws_account_id | Conta do OIDC provider (autodetectada) | string | `null` | Não |
-| aws_region | Região (informativo) | string | `"sa-east-1"` | Não |
 | custom_role_name / custom_policy_name | Nomes customizados | string | `null` | Não |
 | policy_description | Descrição da policy | string | `null` | Não |
 | role_name_tag / policy_name_tag | Tag Name customizada | string | `null` | Não |

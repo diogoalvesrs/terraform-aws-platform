@@ -187,3 +187,9 @@ variable "tags" {
   description = "Tags adicionais, mescladas por cima das tags padrão do módulo."
   default     = {}
 }
+
+variable "resource_policy" {
+  type        = string
+  description = "(Opcional) Policy de recurso da tabela em JSON (ex.: negar acesso fora do VPC endpoint de gateway). Null não cria policy."
+  default     = null
+}

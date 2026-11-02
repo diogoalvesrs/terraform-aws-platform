@@ -13,11 +13,6 @@ output "orders_api_log_group_name" {
   value       = aws_cloudwatch_log_group.orders_api.name
 }
 
-output "rds_cpu_alarm_arn" {
-  description = "ARN do alarme de CPU do RDS."
-  value       = aws_cloudwatch_metric_alarm.rds_cpu_high.arn
-}
-
 output "guardduty_rule_arn" {
   description = "ARN da regra EventBridge do GuardDuty."
   value       = aws_cloudwatch_event_rule.guardduty_high.arn

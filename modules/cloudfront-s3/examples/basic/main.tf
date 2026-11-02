@@ -12,13 +12,8 @@ module "static_site" {
   versioning_enabled   = true
   encryption_algorithm = "AES256"
 
-  intelligent_tiering_enabled = true
-  intelligent_tiering_config = [
-    {
-      access_tier = "ARCHIVE_ACCESS"
-      days        = 90
-    }
-  ]
+  # Sem camadas de arquivamento do Intelligent Tiering: objetos arquivados
+  # exigem restore e o CloudFront não consegue servi-los.
 
   domain_names = ["notifications.example.com"]
   comment      = "Front-end estático do serviço notifications"

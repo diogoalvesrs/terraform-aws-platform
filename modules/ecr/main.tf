@@ -40,3 +40,11 @@ resource "aws_ecr_lifecycle_policy" "this" {
     rules = var.lifecycle_policy_rules
   })
 }
+
+# Policy de recurso opcional (ex.: perímetro de rede com aws:SourceVpce).
+resource "aws_ecr_repository_policy" "this" {
+  count = var.repository_policy != null ? 1 : 0
+
+  repository = aws_ecr_repository.this.name
+  policy     = var.repository_policy
+}

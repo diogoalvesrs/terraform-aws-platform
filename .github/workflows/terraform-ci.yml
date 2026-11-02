@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - "**/*.tf"
+      - "**/.terraform.lock.hcl"
       - ".tflint.hcl"
       - ".github/workflows/terraform-ci.yml"
 
@@ -23,17 +24,17 @@ jobs:
       - name: terraform fmt
         run: terraform fmt -check -recursive
 
-  validate-modules:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.10.5
-      - name: terraform validate (módulos)
+      - name: terraform validate (módulos, exemplos e stacks)
         run: |
           set -e
-          for dir in $(find modules -name versions.tf -not -path '*/examples/*' -exec dirname {} \; | sort); do
+          for dir in $(find modules environments management bootstrap -name '*.tf' -not -path '*/.terraform/*' -exec dirname {} \; | sort -u); do
             echo "::group::$dir"
             terraform -chdir="$dir" init -backend=false -input=false >/dev/null
             terraform -chdir="$dir" validate
@@ -52,12 +53,14 @@ jobs:
           tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
           tflint --recursive --config "$GITHUB_WORKSPACE/.tflint.hcl"
 
+  # Binário do gitleaks direto (a action oficial exige licença em repositório de organização).
   gitleaks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks detect --source . --redact --verbose

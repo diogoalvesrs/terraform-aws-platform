@@ -6,7 +6,7 @@ Cria um bucket S3 privado, criptografado e com versionamento, lifecycle e Intell
 
 - Bucket com bloqueio total de acesso público (sempre ligado, não configurável).
 - Criptografia no servidor com `AES256` (padrão) ou `aws:kms`.
-- Versionamento opcional.
+- Versionamento opcional, com expiração das versões não correntes (`noncurrent_version_expiration_days`, padrão 90 dias) para versões antigas não acumularem custo.
 - Regras de lifecycle (transições de classe de armazenamento e expiração) com o recurso dedicado `aws_s3_bucket_lifecycle_configuration`.
 - Configuração de Intelligent-Tiering opcional para arquivar objetos pouco acessados.
 - Bucket policy opcional em JSON (por exemplo, para negar acesso sem TLS).
@@ -21,6 +21,7 @@ Cria um bucket S3 privado, criptografado e com versionamento, lifecycle e Intell
 | versioning_enabled | Versionamento | bool | `false` | Não |
 | encryption_algorithm | `AES256` ou `aws:kms` | string | `"AES256"` | Não |
 | lifecycle_rules | Regras de lifecycle (`id`, `enabled`, `expiration_days`, `transitions`) | list(object) | `[]` | Não |
+| noncurrent_version_expiration_days | Dias até apagar versões não correntes (só com versionamento; `null` desliga) | number | `90` | Não |
 | intelligent_tiering_enabled | Liga o Intelligent-Tiering | bool | `false` | Não |
 | intelligent_tiering_name | Nome da configuração | string | `"EntireBucket"` | Não |
 | intelligent_tiering_config | Camadas (`access_tier`, `days`) | list(object) | `[]` | Não |

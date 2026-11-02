@@ -24,13 +24,13 @@ variable "terraform_role_arn" {
 variable "finops_owner" {
   description = "Grupo dono dos recursos (tag FinOps)."
   type        = string
-  default     = "platform-team@example.com"
+  default     = "platform-team"
 }
 
 variable "finops_env" {
   description = "Ambiente normalizado para as tags FinOps."
   type        = string
-  default     = "homolog"
+  default     = "homologacao"
 }
 
 variable "finops_cost_center" {
@@ -46,7 +46,7 @@ variable "versioning_enabled" {
 }
 
 variable "expiration_days" {
-  description = "Dias ate a expiracao dos objetos (precisa ser maior que a ultima transicao, 90 dias)."
+  description = "Dias ate a expiracao dos objetos (homologacao nao tem transicoes de classe)."
   type        = number
-  default     = 120
+  default     = 30
 }

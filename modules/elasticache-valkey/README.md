@@ -7,7 +7,8 @@ Cria um replication group do ElastiCache com engine **Valkey** (alternativa de c
 - Replication group Valkey com failover automático quando há mais de um nó ou Multi-AZ ligado.
 - Criptografia em repouso e em trânsito (TLS) ligadas por padrão, com suporte a `auth_token` e à estratégia de rotação (`ROTATE`), que permite trocar a senha sem derrubar clientes.
 - Security group que libera só a porta do Valkey para os CIDRs informados, com regras extras opcionais (cada uma com descrição própria, por exemplo para separar o CIDR da VPN).
-- Alarmes de CPU, memória e conexões. São criados automaticamente em produção (`producao`, `prod` ou `production`), podem ser forçados ou desligados com `cloudwatch_alarm_enabled` e exigem `sns_topic_arn`.
+- Snapshots automáticos (`snapshot_retention_limit`, `snapshot_window`) e janela de manutenção fixa (`maintenance_window`).
+- Alarmes por nó (dimensão `CacheClusterId` de cada member cluster, `<valkey_name>-001`, `-002`...): CPU, EngineCPUUtilization, memória, Evictions, conexões e, quando há réplica, ReplicationLag. Avisam ao disparar e ao normalizar. São criados automaticamente em produção (`producao`, `prod` ou `production`), podem ser forçados ou desligados com `cloudwatch_alarm_enabled` e exigem `sns_topic_arn`.
 - Tags padrão via módulo [`finops-tags`](../finops-tags).
 
 ## Entradas
@@ -25,6 +26,9 @@ Cria um replication group do ElastiCache com engine **Valkey** (alternativa de c
 | valkey_engine_version | Versão do engine | string | `"8.2"` | Não |
 | valkey_parameter_group_name | Parameter group | string | `"default.valkey8"` | Não |
 | valkey_port | Porta | number | `6379` | Não |
+| snapshot_retention_limit | Dias de snapshot (0 desliga) | number | `1` | Não |
+| snapshot_window | Janela do snapshot (UTC) | string | `"03:00-04:00"` | Não |
+| maintenance_window | Janela de manutenção (UTC) | string | `"sun:05:00-sun:06:00"` | Não |
 | at_rest_encryption_enabled | Criptografia em repouso | bool | `true` | Não |
 | transit_encryption_enabled | TLS | bool | `true` | Não |
 | transit_encryption_mode | `preferred` ou `required` | string | `"required"` | Não |
@@ -35,6 +39,9 @@ Cria um replication group do ElastiCache com engine **Valkey** (alternativa de c
 | cloudwatch_alarm_enabled | Força ou desliga alarmes | bool | `null` | Não |
 | sns_topic_arn | Tópico SNS dos alarmes | string | `""` | Não |
 | cpu_threshold | Limite de CPU (%) | number | `80` | Não |
+| engine_cpu_threshold | Limite de EngineCPUUtilization (%) | number | `80` | Não |
+| evictions_threshold | Evictions em 5 minutos | number | `100` | Não |
+| replication_lag_threshold | ReplicationLag (s), só com réplica | number | `30` | Não |
 | memory_usage_threshold | Limite de memória (%) | number | `90` | Não |
 | current_connections_threshold | Limite de conexões | number | `50` | Não |
 | finops_owner, finops_env, finops_service, finops_workload, finops_cost_center | Repassadas ao `finops-tags` | string | `""` | Não |
@@ -50,6 +57,7 @@ Cria um replication group do ElastiCache com engine **Valkey** (alternativa de c
 | valkey_security_group_id | ID do security group |
 | valkey_cluster_id | ID do replication group |
 | cloudwatch_alarms_enabled | Se os alarmes foram criados |
+| member_cluster_ids | IDs dos nós (CacheClusterId) usados nos alarmes |
 
 ## Exemplo de uso
 
@@ -77,4 +85,4 @@ Veja [examples/basic](examples/basic).
 ## Observações
 
 - Ao migrar um cluster existente sem TLS, use `transit_encryption_mode = "preferred"` durante a transição dos clientes e depois volte para `required`.
-- O `auth_token` fica no state do Terraform. Proteja o bucket de state (criptografia e acesso restrito) e prefira gerar a senha com `random_password`.
+- O `auth_token` fica no state do Terraform (no `random_password` e no atributo do replication group). Proteja o bucket de state (criptografia e acesso restrito), gere o token com `random_password` e grave-o num segredo do Secrets Manager para a aplicação ler, como faz a stack `elasticache`.

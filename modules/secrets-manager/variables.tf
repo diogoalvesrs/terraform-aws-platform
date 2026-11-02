@@ -70,7 +70,7 @@ variable "tags" {
 
 variable "management_policy" {
   type        = bool
-  description = "Anexa uma resource policy que libera só o administrador SSO, a role do Terraform e os principals configurados, negando explicitamente todos os outros."
+  description = "Anexa uma resource policy que libera o administrador SSO (AWSReservedSSO_AdministratorAccess_*), as ações de gestão para a role do Terraform (sem GetSecretValue) e os principals configurados, negando explicitamente todos os outros."
   default     = true
 }
 
@@ -82,7 +82,7 @@ variable "secrets_eks" {
 
 variable "readonly_principal_patterns" {
   type        = list(string)
-  description = "Padrões de ARN (StringLike em aws:PrincipalArn) com acesso somente leitura, excluídos do DenyOtherPrincipals. Útil para roles SSO com sufixo aleatório, ex.: arn:aws:iam::<conta>:role/*AWSReservedSSO_<permission-set>_*."
+  description = "Padrões ou ARNs exatos (StringLike em aws:PrincipalArn) com acesso somente leitura (inclui GetSecretValue), excluídos do DenyOtherPrincipals. Por ser condição e não principal, aceita roles que ainda não existem. Útil para roles SSO com sufixo aleatório, ex.: arn:aws:iam::<conta>:role/*AWSReservedSSO_<permission-set>_*."
   default     = []
 }
 
@@ -125,4 +125,10 @@ variable "finops_cost_center" {
   type        = string
   description = "Centro de custo (tag CostCenter). Vazio deriva de finops_owner."
   default     = ""
+}
+
+variable "additional_policy_json" {
+  type        = string
+  description = "(Opcional) Policy JSON com statements extras somados à resource policy (ex.: negar leitura que não venha do IP do NAT, com aws:SourceIp). Só vale com management_policy = true. Use SIDs únicos."
+  default     = null
 }

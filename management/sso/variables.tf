@@ -17,3 +17,15 @@ variable "session_duration" {
   type        = string
   default     = "PT8H"
 }
+
+variable "ssm_session_environments" {
+  description = "Valores da tag Environment das instâncias em que o PlatformOperator pode abrir sessão no Session Manager."
+  type        = list(string)
+  default     = ["producao", "homologacao"]
+}
+
+variable "ssm_session_document_name" {
+  description = "Documento de sessão do Session Manager permitido. O padrão guarda as preferências da conta, incluindo o destino do log das sessões."
+  type        = string
+  default     = "SSM-SessionManagerRunShell"
+}

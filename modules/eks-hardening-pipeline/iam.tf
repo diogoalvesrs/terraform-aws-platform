@@ -82,7 +82,9 @@ resource "aws_iam_role" "lambda" {
 #   - eks:DescribeCluster: descobrir a versão atual do cluster alvo
 #   - ssm:GetParameter: resolver a AMI base recomendada por versão do EKS
 #   - imagebuilder:*: criar/listar recipes, disparar builds, ler estado e tags
-#   - ec2:Describe*/CreateTags: tagueamento da AMI de saída, idempotência e retenção
+#   - ec2:Describe*: idempotência e retenção
+#   - ec2:CreateTags: tagueamento da AMI de saída e dos seus snapshots, restrito
+#     pela tag pipeline
 #   - ec2:DeregisterImage/DeleteSnapshot: restritos pela tag pipeline, para a
 #     Lambda nunca apagar nada fora do escopo desta esteira
 #   - ec2:DescribeLaunchTemplate*/DescribeInstances: proteção antes de apagar AMI
@@ -146,7 +148,7 @@ data "aws_iam_policy_document" "lambda_exec" {
   }
 
   statement {
-    sid    = "Ec2ReadAndTag"
+    sid    = "Ec2Read"
     effect = "Allow"
     actions = [
       "ec2:DescribeImages",
@@ -154,9 +156,39 @@ data "aws_iam_policy_document" "lambda_exec" {
       "ec2:DescribeSnapshots",
       "ec2:DescribeLaunchTemplates",
       "ec2:DescribeLaunchTemplateVersions",
-      "ec2:CreateTags",
     ]
     resources = ["*"]
+  }
+
+  # Tags só em AMIs que já saem do Image Builder com a tag pipeline desta esteira
+  # (vem de local.tags, usado como amiTags na distribution configuration).
+  statement {
+    sid       = "Ec2TagOwnAmis"
+    effect    = "Allow"
+    actions   = ["ec2:CreateTags"]
+    resources = ["arn:aws:ec2:${var.region}::image/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/pipeline"
+      values   = [var.name_prefix]
+    }
+  }
+
+  # Os snapshots da AMI saem do Image Builder sem tags, então não há marca prévia
+  # para conferir. A Lambda só pode taguear snapshot se a própria requisição
+  # gravar a tag pipeline desta esteira, junto com as demais tags da AMI.
+  statement {
+    sid       = "Ec2TagAmiSnapshots"
+    effect    = "Allow"
+    actions   = ["ec2:CreateTags"]
+    resources = ["arn:aws:ec2:${var.region}::snapshot/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/pipeline"
+      values   = [var.name_prefix]
+    }
   }
 
   statement {

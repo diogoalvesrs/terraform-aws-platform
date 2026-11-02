@@ -31,6 +31,18 @@ locals {
     }
   }
 
+  # Zonas em que o Crossplane (e as roles filhas) pode alterar registros.
+  # Lista vazia: nenhuma alteração de registro é liberada.
+  route53_zone_arns = [for id in var.route53_zone_ids : "arn:aws:route53:::hostedzone/${id}"]
+
+  route53_change_records_statements = length(var.route53_zone_ids) > 0 ? [
+    {
+      Effect   = "Allow"
+      Action   = ["route53:ChangeResourceRecordSets"]
+      Resource = local.route53_zone_arns
+    },
+  ] : []
+
   rds_resources = [
     "arn:aws:rds:${var.region}:${local.account_id}:db:*",
     "arn:aws:rds:${var.region}:${local.account_id}:subgrp:*",
@@ -132,7 +144,6 @@ resource "aws_iam_policy" "crossplane_boundary" {
         {
           Effect = "Allow"
           Action = [
-            "route53:ChangeResourceRecordSets",
             "route53:ListResourceRecordSets",
             "route53:GetHostedZone",
             "route53:ListTagsForResource",
@@ -239,6 +250,7 @@ resource "aws_iam_policy" "crossplane_boundary" {
           Condition = local.region_condition
         },
       ],
+      local.route53_change_records_statements,
       # Buckets externos (ex.: data lake em outra conta) com leitura liberada.
       length(var.datalake_read_buckets) > 0 ? [
         {
@@ -324,6 +336,8 @@ resource "aws_iam_policy" "crossplane_boundary" {
 resource "aws_iam_role" "crossplane" {
   name = "CrossplaneAWSRole-${var.cluster_name}"
 
+  # Só o Pod Identity deste cluster, nesta conta, assume a role (evita confused
+  # deputy a partir de outro cluster).
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -332,6 +346,14 @@ resource "aws_iam_role" "crossplane" {
         Service = "pods.eks.amazonaws.com"
       }
       Action = ["sts:AssumeRole", "sts:TagSession"]
+      Condition = {
+        StringEquals = {
+          "aws:SourceAccount" = local.account_id
+        }
+        ArnEquals = {
+          "aws:SourceArn" = "arn:aws:eks:${var.region}:${local.account_id}:cluster/${var.cluster_name}"
+        }
+      }
     }]
   })
 
@@ -409,7 +431,7 @@ resource "aws_iam_role_policy" "route53" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Effect = "Allow"
         Action = [
@@ -425,7 +447,7 @@ resource "aws_iam_role_policy" "route53" {
       },
       {
         Effect   = "Allow"
-        Action   = ["route53:ChangeResourceRecordSets", "route53:ListResourceRecordSets"]
+        Action   = ["route53:ListResourceRecordSets"]
         Resource = "arn:aws:route53:::hostedzone/*"
       },
       {
@@ -443,7 +465,11 @@ resource "aws_iam_role_policy" "route53" {
         ]
         Resource = "*"
       },
-    ]
+      ],
+      # Alteração de registros só nas zonas de var.route53_zone_ids. Zonas que o
+      # próprio Crossplane criar precisam entrar nessa lista para receber registros.
+      local.route53_change_records_statements
+    )
   })
 }
 

@@ -31,7 +31,7 @@ variable "function_name" {
 
 variable "api_endpoints" {
   type        = map(any)
-  description = "Mapa de paths para métodos. Cada método aceita { private = bool }; private = true exige API key no header x-api-key."
+  description = "Mapa de paths para métodos. Cada método aceita { private = bool }; private = true exige autorização AWS_IAM (requisição assinada com SigV4 por principal com execute-api:Invoke)."
   default = {
     "/v1/example" = {
       "GET"  = { private = false }
@@ -49,6 +49,18 @@ variable "endpoint_type" {
     condition     = contains(["EDGE", "REGIONAL", "PRIVATE"], var.endpoint_type)
     error_message = "endpoint_type deve ser EDGE, REGIONAL ou PRIVATE."
   }
+}
+
+variable "vpc_endpoint_ids" {
+  type        = list(string)
+  description = "VPC endpoints execute-api associados à API (só com endpoint_type = PRIVATE)."
+  default     = []
+}
+
+variable "resource_policy" {
+  type        = string
+  description = "(Opcional) Resource policy da API em JSON. Obrigatória para PRIVATE (ex.: liberar só o VPC endpoint com aws:SourceVpce); em REGIONAL, serve para restringir a origem (ex.: aws:SourceIp com o IP do NAT)."
+  default     = null
 }
 
 variable "disable_execute_api_endpoint" {
@@ -80,7 +92,7 @@ variable "throttle_settings" {
     burst_limit = number
     rate_limit  = number
   })
-  description = "Throttling opcional do usage plan. Null mantém o limite da conta."
+  description = "Throttling aplicado a todos os métodos do stage (aws_api_gateway_method_settings). Null mantém o limite da conta."
   default     = null
 }
 
@@ -130,4 +142,33 @@ variable "tags" {
   type        = map(string)
   description = "Tags adicionais, mescladas por cima das tags padrão."
   default     = {}
+}
+
+variable "access_log_retention_days" {
+  type        = number
+  description = "Retenção (dias) do log group de access logs do stage. Use um valor aceito pelo CloudWatch Logs (ex.: 7, 30, 90)."
+  default     = 90
+
+  validation {
+    condition     = var.access_log_retention_days >= 1
+    error_message = "access_log_retention_days deve ser pelo menos 1."
+  }
+}
+
+variable "alarm_sns_topic_arn" {
+  type        = string
+  description = "ARN do tópico SNS que recebe os alarmes de 5XX e latência p99. Vazio não cria alarmes."
+  default     = ""
+}
+
+variable "alarm_5xx_threshold" {
+  type        = number
+  description = "Quantidade de respostas 5XX em 5 minutos que dispara o alarme (2 períodos seguidos)."
+  default     = 5
+}
+
+variable "alarm_latency_p99_ms" {
+  type        = number
+  description = "Latência p99 (ms) que dispara o alarme (3 períodos de 5 minutos seguidos)."
+  default     = 2000
 }

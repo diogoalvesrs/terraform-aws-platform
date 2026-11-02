@@ -7,7 +7,7 @@ Cria uma política do Amazon Data Lifecycle Manager (DLM) para snapshots de volu
 - Política `EBS_SNAPSHOT_MANAGEMENT` para instâncias com as tags de `target_tags`.
 - Uma ou mais schedules com criação por intervalo ou cron, retenção por quantidade ou por tempo, fast snapshot restore, cópia entre regiões (com KMS opcional), compartilhamento com outras contas, arquivamento e depreciação.
 - Scripts pré/pós snapshot via SSM (para snapshots consistentes com aplicação).
-- Role IAM com o mínimo necessário: as permissões de `ec2:CopySnapshot`, KMS e SSM só entram quando alguma schedule precisa delas. Também aceita uma role existente (`execution_role_arn`).
+- Role IAM com o mínimo necessário: as permissões de `ec2:CopySnapshot`, KMS e SSM só entram quando alguma schedule precisa delas. `ec2:DeleteSnapshot` vale só para snapshots com a tag `aws:dlm:lifecycle-policy-id` (gravada pelo próprio DLM). Também aceita uma role existente (`execution_role_arn`).
 - Validações no `plan`: `interval` ou `cron_expression` (nunca os dois), e `count` ou `interval` + `interval_unit` nas regras de retenção, fast restore e depreciação.
 - Tags padrão via módulo `finops-tags`.
 

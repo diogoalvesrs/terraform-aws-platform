@@ -17,7 +17,9 @@ locals {
   tags = merge(
     {
       Name      = local.name
-      hardening = "pci"
+      hardening = "cis"
+      # Marca da esteira: as permissões de tag e exclusão da Lambda dependem dela.
+      pipeline = var.name_prefix
     },
     module.finops_tags.tags,
     var.tags

@@ -61,3 +61,14 @@ variable "enable_ecr" {
   description = "Permite ao Crossplane gerenciar repositórios ECR com tag ManagedBy=crossplane nesta conta."
   default     = false
 }
+
+variable "route53_zone_ids" {
+  type        = list(string)
+  description = "IDs das hosted zones (ex.: Z0123456789ABCDEFGHIJ) em que o Crossplane e as roles filhas podem alterar registros (route53:ChangeResourceRecordSets). Lista vazia não libera nenhuma alteração."
+  default     = []
+
+  validation {
+    condition     = alltrue([for id in var.route53_zone_ids : can(regex("^Z[A-Z0-9]+$", id))])
+    error_message = "route53_zone_ids aceita apenas IDs de hosted zone (sem o prefixo /hostedzone/)."
+  }
+}

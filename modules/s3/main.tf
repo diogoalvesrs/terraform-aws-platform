@@ -1,3 +1,7 @@
+locals {
+  expire_noncurrent = var.versioning_enabled && var.noncurrent_version_expiration_days != null
+}
+
 module "finops_tags" {
   source = "../finops-tags"
 
@@ -48,9 +52,11 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
   }
 }
 
-# Regras de ciclo de vida (transições de classe e expiração)
+# Regras de ciclo de vida (transições de classe e expiração) e, com
+# versionamento, expiração das versões não correntes (sem ela, toda versão
+# sobrescrita ou apagada fica cobrando armazenamento para sempre).
 resource "aws_s3_bucket_lifecycle_configuration" "this" {
-  count  = length(var.lifecycle_rules) > 0 ? 1 : 0
+  count  = length(var.lifecycle_rules) > 0 || local.expire_noncurrent ? 1 : 0
   bucket = aws_s3_bucket.this.id
 
   dynamic "rule" {
@@ -75,6 +81,20 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
         content {
           days = rule.value.expiration_days
         }
+      }
+    }
+  }
+
+  dynamic "rule" {
+    for_each = local.expire_noncurrent ? [1] : []
+    content {
+      id     = "noncurrent-version-expiration"
+      status = "Enabled"
+
+      filter {}
+
+      noncurrent_version_expiration {
+        noncurrent_days = var.noncurrent_version_expiration_days
       }
     }
   }

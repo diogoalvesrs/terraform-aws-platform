@@ -17,6 +17,23 @@ locals {
       Resource  = aws_sns_topic.topic.arn
     }
   ] : []
+
+  # Nega qualquer chamada ao tópico sem TLS (aws:SecureTransport = false).
+  deny_insecure_transport = [
+    {
+      Sid       = "DenyInsecureTransport"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "SNS:*"
+      Resource  = aws_sns_topic.topic.arn
+      Condition = {
+        Bool = { "aws:SecureTransport" = "false" }
+      }
+    }
+  ]
+
+  # Statements extras da stack, com o Resource do tópico preenchido aqui.
+  extra_statements = [for s in var.additional_policy_statements : merge(s, { Resource = aws_sns_topic.topic.arn })]
 }
 
 module "finops_tags" {
@@ -44,7 +61,8 @@ resource "aws_sns_topic" "topic" {
   )
 }
 
-# Policy padrão restrita à própria conta (AWS:SourceOwner) + publishers opcionais
+# Policy padrão restrita à própria conta (AWS:SourceOwner), Deny sem TLS e
+# publishers opcionais
 resource "aws_sns_topic_policy" "topic" {
   arn = aws_sns_topic.topic.arn
 
@@ -71,6 +89,6 @@ resource "aws_sns_topic_policy" "topic" {
           StringEquals = { "AWS:SourceOwner" = local.account_id }
         }
       }
-    ], local.publisher_statements)
+    ], local.deny_insecure_transport, local.publisher_statements, local.extra_statements)
   })
 }

@@ -311,7 +311,7 @@ def trigger_build(eks_version, base_ami, recipe_arn):
             "component-version": COMPONENT_VERSION,
             "script-md5": SCRIPT_MD5,
             "pipeline": NAME_PREFIX,
-            "hardening": "pci",
+            "hardening": "cis",
         }
     )
 
@@ -403,7 +403,7 @@ def post_to_slack(text):
 
 
 def notify_slack(eks_version, ami_ids, source_tags, retention_actions=None):
-    lines = [f":white_check_mark: *[{EKS_CLUSTER_NAME}] Nova AMI de hardening PCI disponível*"]
+    lines = [f":white_check_mark: *[{EKS_CLUSTER_NAME}] Nova AMI de hardening disponível*"]
     lines.append(f"*Versão do control plane no EKS:* {eks_version}")
     for ami_id in ami_ids:
         console_url = f"https://{REGION}.console.aws.amazon.com/ec2/home?region={REGION}#ImageDetails:imageId={ami_id}"
@@ -427,7 +427,7 @@ def notify_slack(eks_version, ami_ids, source_tags, retention_actions=None):
 
 def notify_slack_failure(image_build_version_arn, state, source_tags):
     status = state.get("status")
-    title = "Build de AMI de hardening PCI falhou" if status == "FAILED" else "Build de AMI de hardening PCI cancelada"
+    title = "Build de AMI de hardening falhou" if status == "FAILED" else "Build de AMI de hardening cancelada"
     lines = [f":x: *[{EKS_CLUSTER_NAME}] {title}*"]
     lines.append(f"*Versão do control plane no EKS:* {source_tags.get('eks-version', '?')}")
     lines.append(f"*Motivo:* {(state.get('reason') or 'não informado pelo Image Builder')[:500]}")

@@ -57,6 +57,28 @@ variable "content_based_deduplication" {
   }
 }
 
+variable "message_retention_seconds" {
+  type        = number
+  description = "Retenção das mensagens da fila principal em segundos (padrão 4 dias). A DLQ guarda por mais tempo (dlq_message_retention_seconds)."
+  default     = 345600
+
+  validation {
+    condition     = var.message_retention_seconds >= 60 && var.message_retention_seconds <= 1209600
+    error_message = "message_retention_seconds deve estar entre 60 e 1209600 (14 dias)."
+  }
+}
+
+variable "dlq_message_retention_seconds" {
+  type        = number
+  description = "Retenção das mensagens da DLQ em segundos (padrão 14 dias, o máximo). Deve ser maior que a da fila principal: a idade da mensagem conta desde o envio original."
+  default     = 1209600
+
+  validation {
+    condition     = var.dlq_message_retention_seconds >= 60 && var.dlq_message_retention_seconds <= 1209600
+    error_message = "dlq_message_retention_seconds deve estar entre 60 e 1209600 (14 dias)."
+  }
+}
+
 variable "enable_dlq" {
   type        = bool
   description = "Liga a redrive policy para a DLQ (mensagens que falham repetidamente vão para a DLQ)."
@@ -145,4 +167,23 @@ variable "tags" {
   type        = map(string)
   description = "Tags adicionais aplicadas à fila e à DLQ."
   default     = {}
+}
+
+variable "additional_policy_statements" {
+  type        = any
+  description = "(Opcional) Statements extras (ex.: Deny de perímetro de rede) somados à policy da fila e da DLQ. Informe sem Resource: o módulo preenche com o ARN de cada fila."
+  default     = []
+}
+
+# Alarmes do CloudWatch
+variable "alarm_sns_topic_arn" {
+  type        = string
+  description = "ARN do tópico SNS que recebe os alarmes (DLQ com mensagens e idade da mensagem mais antiga). Vazio não cria alarmes."
+  default     = ""
+}
+
+variable "oldest_message_age_threshold_seconds" {
+  type        = number
+  description = "Idade (segundos) da mensagem mais antiga da fila principal que dispara o alarme, por 15 minutos seguidos."
+  default     = 3600
 }

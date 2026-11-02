@@ -24,13 +24,13 @@ variable "terraform_role_arn" {
 variable "finops_owner" {
   description = "Grupo dono dos recursos (tag FinOps)."
   type        = string
-  default     = "platform-team@example.com"
+  default     = "platform-team"
 }
 
 variable "finops_env" {
   description = "Ambiente normalizado para as tags FinOps."
   type        = string
-  default     = "homolog"
+  default     = "homologacao"
 }
 
 variable "finops_cost_center" {
@@ -46,7 +46,7 @@ variable "memory_size" {
 }
 
 variable "log_retention_days" {
-  description = "Retencao dos logs no CloudWatch."
+  description = "Retencao (dias) dos logs da funcao no CloudWatch."
   type        = number
   default     = 7
 }
@@ -55,4 +55,10 @@ variable "log_level" {
   description = "Nivel de log da funcao."
   type        = string
   default     = "DEBUG"
+}
+
+variable "errors_alarm_threshold" {
+  description = "Quantidade de erros em 5 minutos acima da qual o alarme dispara (0 alerta no primeiro erro)."
+  type        = number
+  default     = 0
 }

@@ -1,9 +1,34 @@
 # Exemplo de configuração do lado do servidor do Atlantis (repos.yaml).
 # Fica no servidor, não neste repositório; está aqui como referência.
+# Quem abre um PR não pode afrouxar as exigências de apply nem rodar comandos próprios:
+# os workflows usados pelo atlantis.yaml do repositório são definidos aqui, no servidor.
 repos:
   - id: /.*/
-    allowed_overrides: [workflow, apply_requirements, delete_source_branch_on_merge]
-    allow_custom_workflows: true
     apply_requirements: [approved, mergeable, undiverged]
-    import_requirements: [approved, mergeable]
+    import_requirements: [approved, mergeable, undiverged]
     delete_source_branch_on_merge: true
+    allowed_overrides: [workflow, delete_source_branch_on_merge]
+    allowed_workflows: [producao, homologacao]
+    allow_custom_workflows: false
+
+workflows:
+  homologacao:
+    plan:
+      steps:
+        - init
+        - plan:
+            extra_args: ["-lock-timeout=5m"]
+    apply:
+      steps:
+        - apply:
+            extra_args: ["-lock-timeout=5m"]
+  producao:
+    plan:
+      steps:
+        - init
+        - plan:
+            extra_args: ["-lock-timeout=5m"]
+    apply:
+      steps:
+        - apply:
+            extra_args: ["-lock-timeout=5m"]

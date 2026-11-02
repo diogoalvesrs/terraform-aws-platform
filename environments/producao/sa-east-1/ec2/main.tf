@@ -53,9 +53,11 @@ module "ops_runner" {
   ami_id        = data.aws_ami.al2023_arm64.id
   instance_type = var.instance_type
 
+  # Camada app da VPC, sem IP público (a VPC não tem IGW).
   vpc_id                      = data.terraform_remote_state.network.outputs.vpc_id
-  subnet_id                   = data.terraform_remote_state.network.outputs.private_subnet_ids[0]
+  subnet_id                   = data.terraform_remote_state.network.outputs.app_subnet_ids[0]
   associate_public_ip_address = false
+  key_name                    = null # sem par de chaves SSH: acesso só pelo SSM
   iam_instance_profile        = aws_iam_instance_profile.ops_runner.name
   user_data                   = file("${path.module}/user-data.sh")
 
@@ -65,7 +67,9 @@ module "ops_runner" {
   root_volume_encrypted = true
   metadata_hop_limit    = 1
 
-  # Sem regras de entrada (acesso via SSM). Saida apenas HTTPS.
+  # Sem regras de entrada: nada de SSH, o acesso é só pelo SSM Session Manager.
+  # A VPC não tem endpoints ssm, ssmmessages e ec2messages (FinOps), então o
+  # agente do SSM fala com a AWS pelo NAT Gateway da VPC, em HTTPS.
   ingress_rules = []
   egress_rules = [
     {

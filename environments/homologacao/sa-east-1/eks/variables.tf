@@ -24,13 +24,13 @@ variable "terraform_role_arn" {
 variable "finops_owner" {
   description = "Grupo dono dos recursos (tag FinOps)."
   type        = string
-  default     = "platform-team@example.com"
+  default     = "platform-team"
 }
 
 variable "finops_env" {
   description = "Ambiente normalizado para as tags FinOps."
   type        = string
-  default     = "homolog"
+  default     = "homologacao"
 }
 
 variable "finops_cost_center" {
@@ -39,16 +39,10 @@ variable "finops_cost_center" {
   default     = "platform"
 }
 
-variable "endpoint_public_access_cidrs" {
-  description = "Faixas autorizadas no endpoint publico da API do cluster."
-  type        = list(string)
-  default     = ["203.0.113.0/24", "198.51.100.0/24"]
-}
-
-variable "log_retention_days" {
-  description = "Retencao dos logs do control plane no CloudWatch."
-  type        = number
-  default     = 7
+variable "sso_access_role_arn" {
+  description = "ARN da role do SSO com acesso de administrador ao cluster. Opcional: se null, procura a role do permission set PlatformOperator e, se nao houver, nao cria a access entry."
+  type        = string
+  default     = null
 }
 
 variable "system_node_group" {

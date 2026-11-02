@@ -62,6 +62,30 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
   }
 }
 
+# Versões não correntes (deploys anteriores dos assets) expiram depois de
+# noncurrent_version_expiration_days. Sem a regra, cada deploy deixaria a
+# versão anterior de todos os arquivos cobrando armazenamento para sempre.
+resource "aws_s3_bucket_lifecycle_configuration" "this" {
+  count  = var.versioning_enabled && var.noncurrent_version_expiration_days != null ? 1 : 0
+  bucket = aws_s3_bucket.this.id
+
+  rule {
+    id     = "noncurrent-version-expiration"
+    status = "Enabled"
+
+    filter {}
+
+    noncurrent_version_expiration {
+      noncurrent_days = var.noncurrent_version_expiration_days
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.this]
+}
+
+# Atenção: objetos em ARCHIVE_ACCESS ou DEEP_ARCHIVE_ACCESS precisam de restore
+# antes do GET, e o CloudFront recebe 403 (InvalidObjectState). Em bucket de
+# origem do CloudFront, mantenha intelligent_tiering_enabled = false.
 resource "aws_s3_bucket_intelligent_tiering_configuration" "this" {
   count  = var.intelligent_tiering_enabled ? 1 : 0
   bucket = aws_s3_bucket.this.id

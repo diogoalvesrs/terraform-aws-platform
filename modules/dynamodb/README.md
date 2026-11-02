@@ -68,6 +68,7 @@ GSI pode ser criado e removido a qualquer momento (o backfill numa tabela grande
 | `ttl_attribute_name` | string | `null` | Habilita TTL. |
 | `point_in_time_recovery_enabled` | bool | `true` | PITR de 35 dias. |
 | `deletion_protection_enabled` | bool | `true` | Bloqueia delete. |
+| `resource_policy` | string | `null` | Policy de recurso da tabela (JSON). |
 | `server_side_encryption_kms_key_arn` | string | `null` | CMK opcional. |
 | `stream_enabled` | bool | `false` | DynamoDB Streams. |
 | `stream_view_type` | string | `NEW_AND_OLD_IMAGES` | Conteúdo do stream. |

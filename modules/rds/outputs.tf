@@ -3,6 +3,11 @@ output "endpoint" {
   value       = aws_db_instance.this.endpoint
 }
 
+output "address" {
+  description = "Hostname da instância, sem a porta (use em registros DNS)."
+  value       = aws_db_instance.this.address
+}
+
 output "port" {
   description = "Porta do banco."
   value       = aws_db_instance.this.port
@@ -33,10 +38,9 @@ output "db_instance_id" {
   value       = aws_db_instance.this.id
 }
 
-output "db_instance_password" {
-  description = "Senha master gerada (sensível). Prefira gravá-la no Secrets Manager em vez de expor em outputs do stack."
-  value       = random_password.db_password.result
-  sensitive   = true
+output "master_user_secret_arn" {
+  description = "ARN do segredo do Secrets Manager com a senha master, criado e rotacionado pelo RDS (manage_master_user_password)."
+  value       = try(aws_db_instance.this.master_user_secret[0].secret_arn, null)
 }
 
 output "security_group_id" {

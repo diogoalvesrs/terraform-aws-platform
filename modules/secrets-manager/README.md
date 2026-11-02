@@ -6,9 +6,10 @@ Cria um secret no AWS Secrets Manager com resource policy restritiva e versão i
 
 - Cria o secret com janela de recuperação configurável e chave KMS opcional.
 - Anexa (por padrão) uma resource policy que:
-  - libera acesso total ao administrador SSO (`AWSReservedSSO_Administrator_*`) e à role que roda o Terraform (detectada automaticamente pelo provider);
+  - libera acesso total ao administrador SSO (`AWSReservedSSO_AdministratorAccess_*`);
+  - libera à role que roda o Terraform (detectada automaticamente pelo provider) só as ações de gestão (Create, Describe, Update, Put, Delete, Restore, tags, resource policy, rotação), sem `GetSecretValue`, e nega explicitamente a leitura do valor. A exceção é `create_initial_version = true`: o refresh da versão inicial precisa ler o valor;
   - libera leitura ao External Secrets Operator quando `secrets_eks = true`;
-  - libera leitura a padrões de ARN em `readonly_principal_patterns`;
+  - libera leitura (inclui `GetSecretValue`) a padrões ou ARNs exatos em `readonly_principal_patterns` (condição em `aws:PrincipalArn`, então a role não precisa existir antes);
   - aceita statements extras em `additional_principals`;
   - **nega explicitamente** qualquer outro principal, mesmo com permissão na identity policy.
 - Cria (opcionalmente) a versão inicial do JSON com:
@@ -48,8 +49,9 @@ Atenção: valores gerados com `random_password` ficam no state do Terraform. Ma
 | random_password_length | Tamanho dos valores aleatórios | number | `32` | Não |
 | management_policy | Anexa a resource policy restritiva | bool | `true` | Não |
 | secrets_eks | Leitura pelo External Secrets Operator | bool | `false` | Não |
-| readonly_principal_patterns | Padrões de ARN com leitura | list(string) | `[]` | Não |
+| readonly_principal_patterns | Padrões ou ARNs exatos com leitura (GetSecretValue) | list(string) | `[]` | Não |
 | additional_principals | Statements Allow extras | list(object) | `[]` | Não |
+| additional_policy_json | Policy JSON com statements extras (ex.: perímetro de rede) | string | `null` | Não |
 | finops_owner, finops_env, finops_service, finops_workload, finops_cost_center | Repassadas ao `finops-tags` | string | `""` | Não |
 | tags | Tags adicionais | map(string) | `{}` | Não |
 

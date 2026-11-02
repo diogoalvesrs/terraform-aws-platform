@@ -27,3 +27,8 @@ output "cloudwatch_alarms_enabled" {
   description = "Indica se os alarmes do CloudWatch foram criados."
   value       = local.create_alarms
 }
+
+output "member_cluster_ids" {
+  description = "IDs dos nós (CacheClusterId) usados nas dimensões dos alarmes."
+  value       = local.member_cluster_ids
+}

@@ -21,8 +21,8 @@ variable "engine" {
 
 variable "engine_version" {
   type        = string
-  description = "Versão do engine (para mysql, use por exemplo 8.4.8)."
-  default     = "18.3"
+  description = "Versão do engine. Informe só a major (ex.: \"17\" para postgres, \"8.4\" para mysql) e deixe auto_minor_version_upgrade = true aplicar as minors na janela de manutenção; fixar a minor gera drift a cada upgrade automático."
+  default     = "17"
 }
 
 variable "instance_class" {
@@ -39,13 +39,13 @@ variable "multi_az" {
 
 variable "allocated_storage" {
   type        = number
-  description = "Armazenamento alocado em GB (também é a base de cálculo dos alarmes de espaço livre)."
+  description = "Armazenamento alocado em GB."
   default     = 20
 }
 
 variable "max_allocated_storage" {
   type        = number
-  description = "Limite do storage autoscaling em GB."
+  description = "Limite do storage autoscaling em GB (também é a base de cálculo dos alarmes de espaço livre; 0 desliga o autoscaling e a base passa a ser allocated_storage)."
   default     = 25
 }
 
@@ -70,23 +70,6 @@ variable "username" {
   type        = string
   description = "Usuário master."
   default     = "admin"
-}
-
-variable "password_length" {
-  type        = number
-  description = "Tamanho da senha master gerada."
-  default     = 16
-
-  validation {
-    condition     = var.password_length >= 16
-    error_message = "password_length deve ser pelo menos 16."
-  }
-}
-
-variable "override_special" {
-  type        = string
-  description = "Caracteres especiais permitidos na senha gerada. Mudar este valor gera uma nova senha."
-  default     = "_!#$%^&*()-=+?"
 }
 
 variable "port" {
@@ -137,7 +120,7 @@ variable "parameters" {
 
 variable "parameter_group_family" {
   type        = string
-  description = "Família do parameter group (ex.: postgres17). null usa postgres18 para postgres e mysql8.4 para mysql."
+  description = "Família do parameter group (ex.: postgres17). null usa postgres17 para postgres e mysql8.4 para mysql."
   default     = null
 }
 
@@ -162,7 +145,7 @@ variable "allow_major_version_upgrade" {
 variable "auto_minor_version_upgrade" {
   type        = bool
   description = "Aplica upgrades de versão minor automaticamente na janela de manutenção."
-  default     = false
+  default     = true
 }
 
 variable "deletion_protection" {
@@ -269,13 +252,13 @@ variable "cpu_threshold" {
 
 variable "storage_critical_percentage" {
   type        = number
-  description = "Percentual de espaço livre que dispara o alarme crítico."
+  description = "Percentual de espaço livre (sobre max_allocated_storage) que dispara o alarme crítico."
   default     = 10
 }
 
 variable "storage_warning_percentage" {
   type        = number
-  description = "Percentual de espaço livre que dispara o alarme de aviso."
+  description = "Percentual de espaço livre (sobre max_allocated_storage) que dispara o alarme de aviso."
   default     = 15
 }
 

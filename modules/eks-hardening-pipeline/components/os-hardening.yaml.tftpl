@@ -1,4 +1,4 @@
-name: pci-hardening
+name: os-hardening
 description: Baixa o script de hardening do S3, executa e valida os controles de baseline.
 schemaVersion: 1.0
 
@@ -16,13 +16,13 @@ phases:
         inputs:
           commands:
             - chmod +x /tmp/hardening.sh
-            - export PCI_TRUSTED_CIDRS="${trusted_cidrs}"
-            - export PCI_LOG_GROUP_PREFIX="${log_group_prefix}"
+            - export HARDENING_TRUSTED_CIDRS="${trusted_cidrs}"
+            - export HARDENING_LOG_GROUP_PREFIX="${log_group_prefix}"
             - sudo -E /tmp/hardening.sh
 
   - name: validate
     steps:
-      - name: PciBaselineChecks
+      - name: BaselineChecks
         action: ExecuteBash
         inputs:
           commands:
@@ -86,7 +86,7 @@ phases:
               check "update-ossec.sh valida daemons após o update" \
                 'grep -q "daemons down after update" /var/ossec-hids/update-ossec.sh'
 
-              # auditd ativo só com '-a never,task' não gera trilha (PCI requisito 10).
+              # auditd ativo só com '-a never,task' não gera trilha de auditoria.
               check "auditd com regras efetivas" '[ "$(auditctl -l | grep -vc never,task)" -gt 0 ]'
 
               # is-active não prova que a métrica chega ao CloudWatch.
@@ -129,9 +129,9 @@ phases:
                 '[ "$(systemctl --failed --no-legend | grep -vc nodeadm)" -eq 0 ]'
 
               if systemctl is-active sshd >/dev/null 2>&1; then
-                echo "[INFO] sshd ativo (PCI_DISABLE_SSHD=false, padrão)"
+                echo "[INFO] sshd ativo (HARDENING_DISABLE_SSHD=false, padrão)"
               else
-                echo "[INFO] sshd inativo ou mascarado (PCI_DISABLE_SSHD=true)"
+                echo "[INFO] sshd inativo ou mascarado (HARDENING_DISABLE_SSHD=true)"
               fi
 
               if [ "$fail" -ne 0 ]; then

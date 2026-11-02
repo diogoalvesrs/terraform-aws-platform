@@ -22,7 +22,7 @@ variable "blocklist_action" {
 }
 
 variable "load_balancer_arn" {
-  description = "ARN do Application Load Balancer protegido pela web ACL. Vazio não cria a associação."
+  description = "ARN do Application Load Balancer protegido pela web ACL. Vazio não cria nenhum recurso da stack (web ACL, IP set, logs e associação)."
   type        = string
   default     = ""
 }
@@ -30,5 +30,5 @@ variable "load_balancer_arn" {
 variable "log_retention_days" {
   description = "Dias de retenção dos logs do WAF."
   type        = number
-  default     = 30
+  default     = 7
 }

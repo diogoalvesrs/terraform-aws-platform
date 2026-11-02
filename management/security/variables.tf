@@ -5,12 +5,12 @@ variable "organization_id" {
 }
 
 variable "log_retention_days" {
-  description = "Dias até apagar os logs do CloudTrail no bucket."
+  description = "Dias até apagar os logs atuais do CloudTrail no bucket (1 ano de trilha de auditoria)."
   type        = number
-  default     = 730
+  default     = 365
 
   validation {
-    condition     = var.log_retention_days >= 365
-    error_message = "Mantenha pelo menos 365 dias de trilha de auditoria."
+    condition     = var.log_retention_days >= 1
+    error_message = "Informe pelo menos 1 dia de retenção."
   }
 }

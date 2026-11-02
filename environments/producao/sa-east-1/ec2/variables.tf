@@ -21,24 +21,6 @@ variable "terraform_role_arn" {
   default     = "arn:aws:iam::111111111111:role/acme-terraform-execution"
 }
 
-variable "finops_owner" {
-  description = "Grupo dono dos recursos (tag FinOps)."
-  type        = string
-  default     = "platform-team@example.com"
-}
-
-variable "finops_env" {
-  description = "Ambiente normalizado para as tags FinOps."
-  type        = string
-  default     = "production"
-}
-
-variable "finops_cost_center" {
-  description = "Centro de custo para as tags FinOps."
-  type        = string
-  default     = "platform"
-}
-
 variable "instance_type" {
   description = "Tipo da instancia (ARM, Graviton)."
   type        = string

@@ -56,7 +56,7 @@ variable "schedule_expression" {
 variable "component_version" {
   type        = string
   default     = "1.0.0"
-  description = "Versão semântica do component de hardening. Só precisa de bump quando components/pci-hardening.yaml.tftpl mudar; mudanças em scripts/hardening.sh já disparam rebuild pela tag script-md5."
+  description = "Versão semântica do component de hardening. Só precisa de bump quando components/os-hardening.yaml.tftpl mudar; mudanças em scripts/hardening.sh já disparam rebuild pela tag script-md5."
 
   validation {
     condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.component_version))

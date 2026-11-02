@@ -1,4 +1,5 @@
-# Rede do ambiente (VPC, subnets privadas e CIDR), gerenciada na stack network.
+# Rede do ambiente (VPC, subnets das camadas app e data, endpoints e zona privada),
+# gerenciada na stack network.
 data "terraform_remote_state" "network" {
   backend = "s3"
 

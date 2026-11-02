@@ -17,3 +17,8 @@ output "log_group_name" {
   description = "Log group da funcao."
   value       = aws_cloudwatch_log_group.this.name
 }
+
+output "security_group_id" {
+  description = "Security group da função na VPC."
+  value       = aws_security_group.lambda.id
+}

@@ -8,11 +8,19 @@ locals {
 
   create_alarms = local.should_create_alarms && var.enable_cloudwatch_alarms && var.sns_topic_arn != ""
 
-  # Transforma GB em bytes e aplica os percentuais de espaço livre
-  storage_critical_threshold = var.allocated_storage * 1024 * 1024 * 1024 * (var.storage_critical_percentage / 100)
-  storage_warning_threshold  = var.allocated_storage * 1024 * 1024 * 1024 * (var.storage_warning_percentage / 100)
+  # Base dos alarmes de espaço livre: o teto do storage autoscaling
+  # (max_allocated_storage) quando ele existe, senão o storage alocado. O
+  # autoscaling aumenta o disco sozinho quando sobra pouco espaço; medir sobre o
+  # valor inicial faria o alarme disparar a cada crescimento normal, e o risco
+  # real é chegar perto do teto, quando o autoscaling não tem mais para onde ir.
+  storage_base_gb            = var.max_allocated_storage > 0 ? var.max_allocated_storage : var.allocated_storage
+  storage_critical_threshold = local.storage_base_gb * 1024 * 1024 * 1024 * (var.storage_critical_percentage / 100)
+  storage_warning_threshold  = local.storage_base_gb * 1024 * 1024 * 1024 * (var.storage_warning_percentage / 100)
 
-  parameter_group_family = var.parameter_group_family != null ? var.parameter_group_family : (var.engine == "postgres" ? "postgres18" : "mysql8.4")
+  # Os alarmes avisam ao disparar e ao voltar ao normal.
+  alarm_actions = [var.sns_topic_arn]
+
+  parameter_group_family = var.parameter_group_family != null ? var.parameter_group_family : (var.engine == "postgres" ? "postgres17" : "mysql8.4")
 }
 
 module "finops_tags" {
@@ -28,31 +36,26 @@ module "finops_tags" {
 }
 
 ################################################################################
-# Senha master gerada (nunca escrita no código)
-################################################################################
-
-resource "random_password" "db_password" {
-  length           = var.password_length
-  special          = true
-  override_special = var.override_special
-}
-
-################################################################################
 # Instância
 ################################################################################
 
 resource "aws_db_instance" "this" {
-  identifier                            = var.identifier
-  engine                                = var.engine
-  engine_version                        = var.engine_version
-  instance_class                        = var.instance_class
-  allocated_storage                     = var.allocated_storage
-  max_allocated_storage                 = var.max_allocated_storage
-  storage_type                          = var.storage_type
-  storage_encrypted                     = var.storage_encrypted
-  db_name                               = var.db_name
-  username                              = var.username
-  password                              = random_password.db_password.result
+  identifier            = var.identifier
+  engine                = var.engine
+  engine_version        = var.engine_version
+  instance_class        = var.instance_class
+  allocated_storage     = var.allocated_storage
+  max_allocated_storage = var.max_allocated_storage
+  storage_type          = var.storage_type
+  storage_encrypted     = var.storage_encrypted
+  db_name               = var.db_name
+  username              = var.username
+
+  # Senha master gerada e guardada pelo próprio RDS em um segredo do Secrets
+  # Manager (com rotação gerenciada). A senha não passa pelo Terraform nem
+  # fica no state. O ARN do segredo sai em master_user_secret_arn.
+  manage_master_user_password = true
+
   port                                  = var.port
   parameter_group_name                  = var.parameter_group_name_override != null ? var.parameter_group_name_override : aws_db_parameter_group.this.name
   db_subnet_group_name                  = aws_db_subnet_group.this.id
@@ -79,11 +82,6 @@ resource "aws_db_instance" "this" {
     module.finops_tags.tags,
     { Name = var.identifier }
   )
-
-  lifecycle {
-    # A senha pode ser rotacionada fora do Terraform sem gerar drift
-    ignore_changes = [password]
-  }
 }
 
 resource "aws_db_subnet_group" "this" {
@@ -127,8 +125,11 @@ resource "aws_security_group" "this" {
 }
 
 resource "aws_db_parameter_group" "this" {
-  name   = "${var.identifier}-parameter-group"
-  family = local.parameter_group_family
+  # name_prefix + create_before_destroy: ao trocar a família (upgrade major) o
+  # grupo novo é criado antes de remover o antigo, que ainda está associado à
+  # instância. Com nome fixo a troca falharia por conflito de nome.
+  name_prefix = "${var.identifier}-"
+  family      = local.parameter_group_family
 
   dynamic "parameter" {
     for_each = var.parameters
@@ -144,29 +145,36 @@ resource "aws_db_parameter_group" "this" {
     module.finops_tags.tags,
     { Name = "${var.identifier}-parameter-group" }
   )
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 ################################################################################
 # Alarmes do CloudWatch
 ################################################################################
 
+# CPU acima do limite em 3 de 3 períodos de 5 minutos (15 minutos seguidos).
 resource "aws_cloudwatch_metric_alarm" "cpu_alarm" {
   count = local.create_alarms ? 1 : 0
 
   alarm_name          = "RDS [${var.identifier}] High CPU Utilization"
   comparison_operator = "GreaterThanThreshold"
-  evaluation_periods  = 30
+  evaluation_periods  = 3
   metric_name         = "CPUUtilization"
   namespace           = "AWS/RDS"
   period              = 300
-  datapoints_to_alarm = 15
+  datapoints_to_alarm = 3
   statistic           = "Average"
   threshold           = var.cpu_threshold
   alarm_description   = "CPU Utilization over ${var.cpu_threshold}% for RDS instance ${var.identifier}"
   actions_enabled     = true
 
-  alarm_actions             = [var.sns_topic_arn]
+  alarm_actions             = local.alarm_actions
+  ok_actions                = local.alarm_actions
   insufficient_data_actions = []
+  treat_missing_data        = "missing"
 
   dimensions = {
     DBInstanceIdentifier = aws_db_instance.this.identifier
@@ -175,6 +183,8 @@ resource "aws_cloudwatch_metric_alarm" "cpu_alarm" {
   tags = merge(var.tags, module.finops_tags.tags, { Name = "${var.identifier}-rds-cpu-alarm" })
 }
 
+# Espaço livre: sem dado é tratado como violação (breaching), porque a métrica
+# sumir em um alarme de disco é motivo para olhar, não para ficar em silêncio.
 resource "aws_cloudwatch_metric_alarm" "storage_critical" {
   count = local.create_alarms ? 1 : 0
 
@@ -187,11 +197,13 @@ resource "aws_cloudwatch_metric_alarm" "storage_critical" {
   datapoints_to_alarm = 1
   statistic           = "Average"
   threshold           = local.storage_critical_threshold
-  alarm_description   = "Free storage space is critically low (<= ${var.storage_critical_percentage}%) for RDS instance ${var.identifier}"
+  alarm_description   = "Free storage space is critically low (<= ${var.storage_critical_percentage}% of ${local.storage_base_gb} GB) for RDS instance ${var.identifier}"
   actions_enabled     = true
 
-  alarm_actions             = [var.sns_topic_arn]
+  alarm_actions             = local.alarm_actions
+  ok_actions                = local.alarm_actions
   insufficient_data_actions = []
+  treat_missing_data        = "breaching"
 
   dimensions = {
     DBInstanceIdentifier = aws_db_instance.this.identifier
@@ -212,11 +224,13 @@ resource "aws_cloudwatch_metric_alarm" "storage_warning" {
   datapoints_to_alarm = 1
   statistic           = "Average"
   threshold           = local.storage_warning_threshold
-  alarm_description   = "Free storage space is low (<= ${var.storage_warning_percentage}%) for RDS instance ${var.identifier}"
+  alarm_description   = "Free storage space is low (<= ${var.storage_warning_percentage}% of ${local.storage_base_gb} GB) for RDS instance ${var.identifier}"
   actions_enabled     = true
 
-  alarm_actions             = [var.sns_topic_arn]
+  alarm_actions             = local.alarm_actions
+  ok_actions                = local.alarm_actions
   insufficient_data_actions = []
+  treat_missing_data        = "breaching"
 
   dimensions = {
     DBInstanceIdentifier = aws_db_instance.this.identifier
@@ -240,8 +254,10 @@ resource "aws_cloudwatch_metric_alarm" "disk_queue_depth" {
   alarm_description   = "Disk Queue Depth is High (> ${var.disk_queue_depth_threshold}) for RDS instance ${var.identifier}"
   actions_enabled     = true
 
-  alarm_actions             = [var.sns_topic_arn]
+  alarm_actions             = local.alarm_actions
+  ok_actions                = local.alarm_actions
   insufficient_data_actions = []
+  treat_missing_data        = "missing"
 
   dimensions = {
     DBInstanceIdentifier = aws_db_instance.this.identifier
@@ -265,8 +281,10 @@ resource "aws_cloudwatch_metric_alarm" "freeable_memory_alarm" {
   alarm_description   = "Freeable Memory is low (< ${var.freeable_memory_threshold} bytes) for RDS instance ${var.identifier}"
   actions_enabled     = true
 
-  alarm_actions             = [var.sns_topic_arn]
+  alarm_actions             = local.alarm_actions
+  ok_actions                = local.alarm_actions
   insufficient_data_actions = []
+  treat_missing_data        = "missing"
 
   dimensions = {
     DBInstanceIdentifier = aws_db_instance.this.identifier
@@ -290,8 +308,10 @@ resource "aws_cloudwatch_metric_alarm" "swap_alarm" {
   alarm_description   = "Swap usage is over ${var.swap_threshold} bytes for RDS instance ${var.identifier}"
   actions_enabled     = true
 
-  alarm_actions             = [var.sns_topic_arn]
+  alarm_actions             = local.alarm_actions
+  ok_actions                = local.alarm_actions
   insufficient_data_actions = []
+  treat_missing_data        = "missing"
 
   dimensions = {
     DBInstanceIdentifier = aws_db_instance.this.identifier
@@ -316,8 +336,10 @@ resource "aws_cloudwatch_metric_alarm" "dbload_cpu" {
   alarm_description   = "DBLoad CPU over ${var.dbload_cpu_threshold} for RDS instance ${var.identifier}. Indicates queries consuming high CPU, possible need for optimization or indexes"
   actions_enabled     = true
 
-  alarm_actions             = [var.sns_topic_arn]
+  alarm_actions             = local.alarm_actions
+  ok_actions                = local.alarm_actions
   insufficient_data_actions = []
+  treat_missing_data        = "missing"
 
   dimensions = {
     DBInstanceIdentifier = aws_db_instance.this.identifier
@@ -341,8 +363,10 @@ resource "aws_cloudwatch_metric_alarm" "dbload" {
   alarm_description   = "DBLoad over ${var.dbload_threshold} for RDS instance ${var.identifier}. Indicates database overload, may cause slowness and timeouts in applications"
   actions_enabled     = true
 
-  alarm_actions             = [var.sns_topic_arn]
+  alarm_actions             = local.alarm_actions
+  ok_actions                = local.alarm_actions
   insufficient_data_actions = []
+  treat_missing_data        = "missing"
 
   dimensions = {
     DBInstanceIdentifier = aws_db_instance.this.identifier
@@ -366,8 +390,10 @@ resource "aws_cloudwatch_metric_alarm" "database_connections_high" {
   alarm_description   = "Database connections over ${var.database_connections_threshold} for RDS instance ${var.identifier}. High connection count may indicate connection pooling issues or connection leaks"
   actions_enabled     = true
 
-  alarm_actions             = [var.sns_topic_arn]
+  alarm_actions             = local.alarm_actions
+  ok_actions                = local.alarm_actions
   insufficient_data_actions = []
+  treat_missing_data        = "missing"
 
   dimensions = {
     DBInstanceIdentifier = aws_db_instance.this.identifier

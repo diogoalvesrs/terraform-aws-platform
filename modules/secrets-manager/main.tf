@@ -12,8 +12,37 @@ locals {
   account_id     = data.aws_caller_identity.current.account_id
   terraform_role = data.aws_iam_session_context.current.issuer_arn
 
-  sso_admin_pattern        = "arn:aws:iam::${local.account_id}:role/*AWSReservedSSO_Administrator_*"
+  # Roles do IAM Identity Center ficam em role/aws-reserved/sso.amazonaws.com/...
+  # com sufixo aleatório; o * inicial cobre esse caminho.
+  sso_admin_pattern        = "arn:aws:iam::${local.account_id}:role/*AWSReservedSSO_AdministratorAccess_*"
   external_secrets_pattern = "arn:aws:iam::${local.account_id}:role/*external-secrets-secrets-manager*"
+
+  # A role do Terraform só gerencia o segredo (metadados, policy, tags,
+  # exclusão). Ler o valor (GetSecretValue) fica de fora, exceto quando o
+  # módulo cria a versão inicial: o refresh de aws_secretsmanager_secret_version
+  # lê o valor de volta.
+  terraform_management_actions = [
+    "secretsmanager:CreateSecret",
+    "secretsmanager:DescribeSecret",
+    "secretsmanager:UpdateSecret",
+    "secretsmanager:DeleteSecret",
+    "secretsmanager:RestoreSecret",
+    "secretsmanager:PutSecretValue",
+    "secretsmanager:UpdateSecretVersionStage",
+    "secretsmanager:ListSecretVersionIds",
+    "secretsmanager:GetResourcePolicy",
+    "secretsmanager:PutResourcePolicy",
+    "secretsmanager:DeleteResourcePolicy",
+    "secretsmanager:ValidateResourcePolicy",
+    "secretsmanager:TagResource",
+    "secretsmanager:UntagResource",
+    "secretsmanager:RotateSecret",
+    "secretsmanager:CancelRotateSecret",
+  ]
+  terraform_actions = concat(
+    local.terraform_management_actions,
+    var.create_initial_version ? ["secretsmanager:GetSecretValue"] : []
+  )
 
   read_only_actions = [
     "secretsmanager:GetSecretValue",
@@ -45,8 +74,10 @@ module "finops_tags" {
 ################################################################################
 # Resource policy (management_policy = true, padrão)
 # Regras:
-#   - AWSReservedSSO_Administrator: acesso total
-#   - Role do Terraform (detectada pelo provider): acesso total
+#   - AWSReservedSSO_AdministratorAccess: acesso total
+#   - Role do Terraform (detectada pelo provider): só ações de gestão, sem ler o
+#     valor (GetSecretValue negado explicitamente, a menos que o módulo crie a
+#     versão inicial)
 #   - *external-secrets-secrets-manager*: somente leitura (quando secrets_eks = true)
 #   - readonly_principal_patterns: somente leitura (padrões de ARN, ex.: roles SSO)
 #   - additional_principals: statements extras com ações explícitas
@@ -55,6 +86,9 @@ module "finops_tags" {
 
 data "aws_iam_policy_document" "management" {
   count = var.management_policy ? 1 : 0
+
+  # Statements extras informados pela stack (ex.: perímetro de rede).
+  source_policy_documents = var.additional_policy_json != null ? [var.additional_policy_json] : []
 
   statement {
     sid    = "AllowAdminFullAccess"
@@ -73,14 +107,35 @@ data "aws_iam_policy_document" "management" {
   }
 
   statement {
-    sid    = "AllowTerraformFullAccess"
+    sid    = "AllowTerraformManagement"
     effect = "Allow"
     principals {
       type        = "AWS"
       identifiers = [local.terraform_role]
     }
-    actions   = ["secretsmanager:*"]
+    actions   = local.terraform_actions
     resources = ["*"]
+  }
+
+  # Na mesma conta a policy de identidade da role do Terraform (ampla) bastaria
+  # para ler o valor; só um Deny explícito no recurso impede.
+  dynamic "statement" {
+    for_each = var.create_initial_version ? [] : [1]
+    content {
+      sid    = "DenyTerraformReadValue"
+      effect = "Deny"
+      principals {
+        type        = "AWS"
+        identifiers = ["*"]
+      }
+      actions   = ["secretsmanager:GetSecretValue"]
+      resources = ["*"]
+      condition {
+        test     = "ArnEquals"
+        variable = "aws:PrincipalArn"
+        values   = [local.terraform_role]
+      }
+    }
   }
 
   dynamic "statement" {

@@ -3,12 +3,12 @@
 # é publicado por este módulo (aws_s3_object.hardening_script). Mudar o script
 # não exige bump de var.component_version: a Lambda reconstrói pela tag script-md5.
 # ---------------------------------------------------------------------------
-resource "aws_imagebuilder_component" "pci_hardening" {
-  name     = "${local.name}-pci-hardening"
+resource "aws_imagebuilder_component" "os_hardening" {
+  name     = "${local.name}-os-hardening"
   platform = "Linux"
   version  = var.component_version
 
-  data = templatefile("${path.module}/components/pci-hardening.yaml.tftpl", {
+  data = templatefile("${path.module}/components/os-hardening.yaml.tftpl", {
     bucket           = local.bucket_id
     key              = local.script_key
     trusted_cidrs    = join(" ", var.trusted_cidrs)

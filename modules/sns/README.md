@@ -6,14 +6,14 @@ Cria um tópico SNS (Standard ou FIFO) com criptografia em repouso ligada por pa
 
 - Tópico Standard ou FIFO (o sufixo `.fifo` é adicionado sozinho).
 - Criptografia em repouso com a chave gerenciada `alias/aws/sns` por padrão.
-- Topic policy padrão restrita à própria conta (`AWS:SourceOwner`), com statement opcional de `SNS:Publish` para roles específicas.
+- Topic policy padrão restrita à própria conta (`AWS:SourceOwner`), com Deny para qualquer chamada sem TLS (`aws:SecureTransport = false`) e statement opcional de `SNS:Publish` para roles específicas.
 - Tags padrão via módulo [`finops-tags`](../finops-tags).
 
 O módulo cria **apenas o tópico**. Para assinar uma fila, use o módulo [`sqs`](../sqs) com `sns_subscription_topic_arns`: ele cria a assinatura e libera o `SQS:SendMessage` para o tópico na policy da fila.
 
 ## Criptografia (SSE e KMS)
 
-Com a chave gerenciada `alias/aws/sns`, principals da própria conta publicam e consomem sem permissões KMS extras. Se usar uma **CMK**:
+Com a chave gerenciada `alias/aws/sns`, principals da própria conta publicam e consomem sem permissões KMS extras. Serviços da AWS como EventBridge e CloudWatch **não** conseguem publicar em tópico com a chave gerenciada (a key policy dela não pode ser alterada); para eles, use uma CMK com key policy própria. Se usar uma **CMK**:
 
 - publishers precisam de `kms:GenerateDataKey` e `kms:Decrypt` na chave;
 - assinantes de outros serviços (ex.: filas SQS) precisam de `kms:Decrypt`, e a key policy da CMK precisa permitir.
@@ -31,6 +31,7 @@ Com a chave gerenciada `alias/aws/sns`, principals da própria conta publicam e 
 | content_based_deduplication | Deduplicação por conteúdo (só FIFO) | bool | `false` | Não |
 | kms_master_key_id | Chave KMS (`null` desliga) | string | `"alias/aws/sns"` | Não |
 | publisher_role_arns | Roles autorizadas a publicar | list(string) | `[]` | Não |
+| additional_policy_statements | Statements extras sem Resource, somados à topic policy | any | `[]` | Não |
 | finops_env, finops_service, finops_workload, finops_owner, finops_cost_center | Repassadas ao `finops-tags` | string | `null` | Não |
 | tags | Tags adicionais | map(string) | `{}` | Não |
 

@@ -1,5 +1,12 @@
+# Relação com a VPC: nenhum recurso daqui roda na VPC. CloudWatch e EventBridge
+# publicam no tópico de alertas como serviços da AWS.
+# Alarme de rejeições dos flow logs: não criado de propósito. Os flow logs vão
+# para o S3 em Parquet (FinOps), que não gera métrica no CloudWatch; a análise
+# é feita com Athena. Para alerta em tempo real, use flow_logs_destination =
+# "cloud-watch-logs" na stack network e crie aqui um metric filter de REJECT
+# (custo de ingestão no CloudWatch Logs).
+
 data "aws_caller_identity" "current" {}
-data "aws_region" "current" {}
 
 locals {
   name       = "acme-${var.environment}"
@@ -27,14 +34,29 @@ resource "aws_kms_key" "alerts" {
         Action    = "kms:*"
         Resource  = "*"
       },
+      # Uso da chave restrito a alarmes e regras desta conta (evita o
+      # "confused deputy": outro cliente usando o servico para chegar aqui).
       {
-        Sid    = "PublicacaoPelosServicos"
-        Effect = "Allow"
-        Principal = {
-          Service = ["cloudwatch.amazonaws.com", "events.amazonaws.com"]
+        Sid       = "PublicacaoPeloCloudWatch"
+        Effect    = "Allow"
+        Principal = { Service = "cloudwatch.amazonaws.com" }
+        Action    = ["kms:Decrypt", "kms:GenerateDataKey*"]
+        Resource  = "*"
+        Condition = {
+          StringEquals = { "aws:SourceAccount" = local.account_id }
+          ArnLike      = { "aws:SourceArn" = "arn:aws:cloudwatch:*:${local.account_id}:alarm:*" }
         }
-        Action   = ["kms:Decrypt", "kms:GenerateDataKey*"]
-        Resource = "*"
+      },
+      {
+        Sid       = "PublicacaoPeloEventBridge"
+        Effect    = "Allow"
+        Principal = { Service = "events.amazonaws.com" }
+        Action    = ["kms:Decrypt", "kms:GenerateDataKey*"]
+        Resource  = "*"
+        Condition = {
+          StringEquals = { "aws:SourceAccount" = local.account_id }
+          ArnLike      = { "aws:SourceArn" = "arn:aws:events:*:${local.account_id}:rule/${local.name}-*" }
+        }
       }
     ]
   })
@@ -78,31 +100,8 @@ resource "aws_sns_topic_subscription" "email" {
   endpoint  = var.alert_email
 }
 
-################################################################################
-# Alarme CloudWatch (CPU do banco da orders-api)
-################################################################################
-
-# 3 de 3 períodos de 5 minutos acima do limite: evita alerta por pico curto.
-resource "aws_cloudwatch_metric_alarm" "rds_cpu_high" {
-  alarm_name          = "${local.name}-orders-api-rds-cpu-alta"
-  alarm_description   = "CPU do RDS ${var.db_instance_identifier} acima de ${var.cpu_threshold_percent}% por 15 minutos"
-  namespace           = "AWS/RDS"
-  metric_name         = "CPUUtilization"
-  statistic           = "Average"
-  period              = 300
-  evaluation_periods  = 3
-  datapoints_to_alarm = 3
-  comparison_operator = "GreaterThanThreshold"
-  threshold           = var.cpu_threshold_percent
-  treat_missing_data  = "missing"
-
-  dimensions = {
-    DBInstanceIdentifier = var.db_instance_identifier
-  }
-
-  alarm_actions = [aws_sns_topic.alerts.arn]
-  ok_actions    = [aws_sns_topic.alerts.arn]
-}
+# Alarmes do RDS (CPU, storage, memoria, conexoes) ficam no modulo rds, na
+# stack rds, para nao duplicar o alarme de CPU aqui.
 
 ################################################################################
 # Log group da aplicação

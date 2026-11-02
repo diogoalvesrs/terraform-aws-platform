@@ -22,6 +22,7 @@ Cria um repositório no Amazon ECR com varredura de imagens, criptografia e life
 | `encryption_type` | string | `AES256` | AES256 ou KMS. |
 | `kms_key_arn` | string | `null` | Chave KMS (com `KMS`). |
 | `lifecycle_policy_rules` | list(object) | `[]` | Regras da lifecycle policy. |
+| `repository_policy` | string | `null` | Policy de recurso do repositório (JSON). |
 | `finops_owner`, `finops_env`, `finops_service`, `finops_workload`, `finops_cost_center` | string | `""` | Repassadas ao módulo `finops-tags`. |
 | `tags` | map(string) | `{}` | Tags adicionais. |
 

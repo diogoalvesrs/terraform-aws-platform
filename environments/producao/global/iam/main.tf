@@ -1,3 +1,7 @@
+# Relação com a VPC: nenhuma (IAM é global). A role de deploy do GitHub Actions
+# roda fora da VPC e por isso é exceção no perímetro de rede do ECR (stack ecr).
+# A role orders-api em EC2 usa o SSM, que sai pelo NAT Gateway da VPC.
+
 data "aws_caller_identity" "current" {}
 
 locals {
@@ -44,10 +48,12 @@ resource "aws_iam_role_policy" "orders_api" {
         Resource = "arn:aws:ssm:${var.app_region}:${local.account_id}:parameter/acme/${var.environment}/orders-api/*"
       },
       {
+        # Segredo acme/<ambiente>/orders-api; o sufixo -* cobre os 6 caracteres
+        # aleatorios que o Secrets Manager acrescenta ao ARN.
         Sid      = "LerSegredos"
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
-        Resource = "arn:aws:secretsmanager:${var.app_region}:${local.account_id}:secret:acme/${var.environment}/orders-api/*"
+        Resource = "arn:aws:secretsmanager:${var.app_region}:${local.account_id}:secret:acme/${var.environment}/orders-api-*"
       },
       {
         Sid      = "PublicarNaFila"
@@ -138,7 +144,7 @@ resource "aws_iam_role_policy" "github_deploy" {
           "ecr:PutImage",
           "ecr:UploadLayerPart",
         ]
-        Resource = "arn:aws:ecr:${var.app_region}:${local.account_id}:repository/${local.name}-orders-api"
+        Resource = "arn:aws:ecr:${var.app_region}:${local.account_id}:repository/acme/orders-api"
       },
       {
         Sid      = "EksDescreverCluster"

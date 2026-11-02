@@ -1,3 +1,7 @@
+# Relação com a VPC: nenhuma. Esta é a zona pública do domínio. A zona privada
+# (nomes internos como orders-db e orders-cache) fica na stack network, associada
+# à VPC.
+
 ################################################################################
 # Hosted zone pública
 ################################################################################
@@ -58,4 +62,19 @@ resource "aws_route53_record" "acm_validation" {
 resource "aws_acm_certificate_validation" "this" {
   certificate_arn         = aws_acm_certificate.this.arn
   validation_record_fqdns = [for r in aws_route53_record.acm_validation : r.fqdn]
+}
+
+################################################################################
+# Delegação da zona de homologação (hml.example.com)
+################################################################################
+
+# A zona hml.example.com fica na conta de homologação (stack
+# homologacao/global/dns). Sem este NS na zona pai, os nomes de homologação não
+# resolvem e a validação DNS do certificado de lá não conclui.
+resource "aws_route53_record" "homologacao_delegation" {
+  zone_id = aws_route53_zone.public.zone_id
+  name    = "${var.homologacao_subdomain}.${var.domain_name}"
+  type    = "NS"
+  ttl     = 172800
+  records = var.homologacao_name_servers
 }

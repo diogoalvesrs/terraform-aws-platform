@@ -1,5 +1,16 @@
+# Relação com a VPC: a VPC não tem ALB público. A API Gateway é REGIONAL, mas a
+# resource policy dela só aceita chamadas vindas do IP do NAT do ambiente, então
+# não há tráfego aberto da internet para filtrar e a web ACL não é associada a
+# ela (seria custo mensal sem ganho). A web ACL fica pronta para um ALB futuro
+# (variável load_balancer_arn).
+# FinOps: a web ACL e as regras gerenciadas cobram por mês mesmo sem associação.
+# Por isso todos os recursos dependem de load_balancer_arn: vazio (hoje, sem
+# ALB) não cria nada e não cobra; informar o ARN cria a web ACL, os logs e a
+# associação de uma vez.
+
 locals {
-  name = "acme-${var.environment}"
+  name    = "acme-${var.environment}"
+  enabled = var.load_balancer_arn != ""
 }
 
 ################################################################################
@@ -7,8 +18,10 @@ locals {
 ################################################################################
 
 resource "aws_wafv2_ip_set" "blocklist" {
+  count = local.enabled ? 1 : 0
+
   name               = "${local.name}-ip-blocklist"
-  description        = "Enderecos bloqueados (atacantes identificados)"
+  description        = "Enderecos bloqueados, atacantes identificados"
   scope              = "REGIONAL"
   ip_address_version = "IPV4"
   addresses          = var.blocked_ip_addresses
@@ -19,6 +32,8 @@ resource "aws_wafv2_ip_set" "blocklist" {
 ################################################################################
 
 resource "aws_wafv2_web_acl" "this" {
+  count = local.enabled ? 1 : 0
+
   name        = "${local.name}-web-acl"
   description = "Web ACL regional dos load balancers de ${var.environment}"
   scope       = "REGIONAL"
@@ -45,7 +60,7 @@ resource "aws_wafv2_web_acl" "this" {
 
     statement {
       ip_set_reference_statement {
-        arn = aws_wafv2_ip_set.blocklist.arn
+        arn = aws_wafv2_ip_set.blocklist[0].arn
       }
     }
 
@@ -153,13 +168,17 @@ resource "aws_wafv2_web_acl" "this" {
 ################################################################################
 
 resource "aws_cloudwatch_log_group" "waf" {
+  count = local.enabled ? 1 : 0
+
   name              = "aws-waf-logs-${local.name}"
   retention_in_days = var.log_retention_days
 }
 
 resource "aws_wafv2_web_acl_logging_configuration" "this" {
-  resource_arn            = aws_wafv2_web_acl.this.arn
-  log_destination_configs = [aws_cloudwatch_log_group.waf.arn]
+  count = local.enabled ? 1 : 0
+
+  resource_arn            = aws_wafv2_web_acl.this[0].arn
+  log_destination_configs = [aws_cloudwatch_log_group.waf[0].arn]
 
   # Não grava cabeçalhos sensíveis no log.
   redacted_fields {
@@ -180,8 +199,8 @@ resource "aws_wafv2_web_acl_logging_configuration" "this" {
 ################################################################################
 
 resource "aws_wafv2_web_acl_association" "alb" {
-  count = var.load_balancer_arn == "" ? 0 : 1
+  count = local.enabled ? 1 : 0
 
   resource_arn = var.load_balancer_arn
-  web_acl_arn  = aws_wafv2_web_acl.this.arn
+  web_acl_arn  = aws_wafv2_web_acl.this[0].arn
 }

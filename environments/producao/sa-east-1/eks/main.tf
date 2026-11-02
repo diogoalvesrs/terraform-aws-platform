@@ -1,13 +1,39 @@
 locals {
-  cluster_name    = "acme-producao-eks"
-  cluster_version = "1.31"
+  cluster_name = "acme-producao-eks"
+
+  # 1.31 saiu do suporte estendido. Promoção de versão: homologação primeiro,
+  # um minor por vez (1.31, 1.32, 1.33, 1.34), validando addons e workloads em
+  # cada passo antes de repetir em produção.
+  cluster_version = "1.34"
+
+  # Role de acesso do SSO ao cluster: usa o ARN informado na variável ou, na
+  # falta dele, a role provisionada pelo permission set PlatformOperator. Se
+  # nenhuma existir (ou houver mais de uma), a access entry não é criada e o
+  # plan segue sem erro.
+  sso_access_role_arn = var.sso_access_role_arn != null ? var.sso_access_role_arn : try(one(data.aws_iam_roles.sso_access.arns), null)
+
+  sso_access_entry = local.sso_access_role_arn == null ? {} : {
+    sso_access = {
+      principal_arn = local.sso_access_role_arn
+
+      policy_associations = {
+        cluster_admin = {
+          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+          access_scope = {
+            type = "cluster"
+          }
+        }
+      }
+    }
+  }
 }
 
 data "aws_caller_identity" "current" {}
 
-# Role do permission set de administrador do IAM Identity Center (SSO).
-data "aws_iam_roles" "sso_admin" {
-  name_regex  = "AWSReservedSSO_AdministratorAccess_.*"
+# Role provisionada pelo permission set PlatformOperator (stack management/sso).
+# Lista vazia não é erro: o caso é tratado em local.sso_access_role_arn.
+data "aws_iam_roles" "sso_access" {
+  name_regex  = "AWSReservedSSO_PlatformOperator_.*"
   path_prefix = "/aws-reserved/sso.amazonaws.com/"
 }
 
@@ -21,33 +47,42 @@ module "eks" {
   cluster_name    = local.cluster_name
   cluster_version = local.cluster_version
 
-  # Endpoint privado sempre ativo; o publico fica restrito a faixas conhecidas.
-  cluster_endpoint_private_access      = true
-  cluster_endpoint_public_access       = true
-  cluster_endpoint_public_access_cidrs = var.endpoint_public_access_cidrs
+  # API do cluster só pelo endpoint privado: a VPC não tem IP público nem IGW.
+  # O acesso de fora (CI, VPN) chega pela rede compartilhada até o vpc_cidr
+  # (regra cluster_api_from_vpc abaixo).
+  cluster_endpoint_private_access = true
+  cluster_endpoint_public_access  = false
 
   # Acesso ao cluster via access entries (sem aws-auth ConfigMap).
-  authentication_mode                      = "API"
-  enable_irsa                              = true
-  enable_cluster_creator_admin_permissions = true
+  authentication_mode = "API"
+  enable_irsa         = true
 
-  access_entries = {
-    sso_admin = {
-      principal_arn = tolist(data.aws_iam_roles.sso_admin.arns)[0]
+  # Sem admin implícito para quem criou o cluster: o acesso de administrador da
+  # role de execução do Terraform fica declarado abaixo, visível no código e no
+  # plan, e não depende de qual identidade rodou o primeiro apply.
+  enable_cluster_creator_admin_permissions = false
 
-      policy_associations = {
-        cluster_admin = {
-          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
-          access_scope = {
-            type = "cluster"
+  access_entries = merge(
+    {
+      terraform_execution = {
+        principal_arn = var.terraform_role_arn
+
+        policy_associations = {
+          cluster_admin = {
+            policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+            access_scope = {
+              type = "cluster"
+            }
           }
         }
       }
-    }
-  }
+    },
+    local.sso_access_entry
+  )
 
-  # Addons gerenciados. Fixe addon_version por ambiente quando quiser
-  # promover versoes de homologacao para producao de forma controlada.
+  # Addons gerenciados. Em produção, troque most_recent por addon_version com a
+  # versão já validada em homologação (aws eks describe-addon --cluster-name
+  # acme-homologacao-eks), para que um addon novo nunca chegue primeiro aqui.
   cluster_addons = {
     coredns = {
       most_recent                 = true
@@ -76,13 +111,23 @@ module "eks" {
     }
   }
 
-  # Logs do control plane.
-  cluster_enabled_log_types              = ["api", "audit", "authenticator"]
+  # Logs do control plane: só audit (quem fez o quê na API do Kubernetes) e
+  # authenticator (quem entrou com qual identidade IAM), o que cobre o rastreio.
+  # api, controllerManager e scheduler ficam de fora: geram muito volume de
+  # ingestão no CloudWatch e servem mais para depuração. Retenção de 90 dias.
+  cluster_enabled_log_types              = ["audit", "authenticator"]
   create_cloudwatch_log_group            = true
   cloudwatch_log_group_retention_in_days = var.log_retention_days
 
-  vpc_id     = data.terraform_remote_state.network.outputs.vpc_id
-  subnet_ids = data.terraform_remote_state.network.outputs.private_subnet_ids
+  # Control plane e nós na camada app da VPC (subnets privadas).
+  # O pull de imagens vai pelos endpoints ecr.api e ecr.dkr, as camadas pelo
+  # endpoint de gateway do S3 (gratuito) e o IRSA pelo endpoint sts, em 2 zonas:
+  # se a zona do NAT único cair, os nós das outras zonas seguem baixando imagens
+  # e os pods seguem obtendo credenciais. Logs e outras APIs (ex.: ec2, ssm,
+  # eks-auth) saem pelo NAT Gateway único da VPC, sem endpoints extras, por custo.
+  vpc_id                   = data.terraform_remote_state.network.outputs.vpc_id
+  subnet_ids               = data.terraform_remote_state.network.outputs.app_subnet_ids
+  control_plane_subnet_ids = data.terraform_remote_state.network.outputs.app_subnet_ids
 
   eks_managed_node_groups = {
     # Nos ON_DEMAND (Graviton) reservados para addons criticos via taint.
@@ -153,10 +198,12 @@ module "eks" {
         }
       }
 
+      # IMDSv2 com hop limit 1: os pods de aplicação não alcançam o IMDS do nó e
+      # obtêm credenciais só por IRSA ou Pod Identity.
       metadata_options = {
         http_endpoint               = "enabled"
         http_tokens                 = "required"
-        http_put_response_hop_limit = 2
+        http_put_response_hop_limit = 1
       }
     }
   }
@@ -201,14 +248,17 @@ resource "aws_launch_template" "system" {
 ################################################################################
 # Acesso ao endpoint privado a partir da VPC (ex.: runners de CI e VPN)
 ################################################################################
-resource "aws_security_group_rule" "cluster_api_from_vpc" {
+# Uma regra por recurso (aws_vpc_security_group_ingress_rule), no lugar do
+# legado aws_security_group_rule. Na migração a regra antiga é removida e a nova
+# criada no mesmo apply: planeje a janela, pois o acesso à API a partir da VPC
+# pode falhar por alguns segundos.
+resource "aws_vpc_security_group_ingress_rule" "cluster_api_from_vpc" {
   description       = "HTTPS para a API do cluster a partir da VPC"
-  type              = "ingress"
+  security_group_id = module.eks.cluster_security_group_id
+  cidr_ipv4         = data.terraform_remote_state.network.outputs.vpc_cidr
+  ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443
-  protocol          = "tcp"
-  cidr_blocks       = [data.terraform_remote_state.network.outputs.vpc_cidr]
-  security_group_id = module.eks.cluster_security_group_id
 }
 
 ################################################################################
@@ -237,7 +287,6 @@ module "orders_api_irsa" {
 
   name                 = "orders-api"
   environment          = var.environment
-  aws_region           = var.aws_region
   eks_cluster_name     = module.eks.cluster_name
   namespace            = "orders"
   service_account_name = "orders-api"

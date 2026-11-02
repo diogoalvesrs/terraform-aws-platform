@@ -133,3 +133,11 @@ resource "aws_dynamodb_table" "this" {
     }
   }
 }
+
+# Policy de recurso opcional (ex.: perímetro de rede com aws:SourceVpce).
+resource "aws_dynamodb_resource_policy" "this" {
+  count = var.resource_policy != null ? 1 : 0
+
+  resource_arn = aws_dynamodb_table.this.arn
+  policy       = var.resource_policy
+}

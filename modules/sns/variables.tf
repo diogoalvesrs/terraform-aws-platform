@@ -37,7 +37,7 @@ variable "content_based_deduplication" {
 
 variable "kms_master_key_id" {
   type        = string
-  description = "ID ou alias da chave KMS para criptografia em repouso. Padrão: chave gerenciada alias/aws/sns. Com CMK, assinantes de outros serviços precisam de kms:Decrypt na chave. null desliga a criptografia (não recomendado)."
+  description = "ID ou alias da chave KMS para criptografia em repouso. Padrão: chave gerenciada alias/aws/sns, que só serve para publicadores IAM da conta: serviços como EventBridge e CloudWatch não conseguem usar a chave gerenciada e precisam de CMK com key policy própria. Com CMK, assinantes de outros serviços precisam de kms:Decrypt na chave. null desliga a criptografia (não recomendado)."
   default     = "alias/aws/sns"
 }
 
@@ -82,4 +82,10 @@ variable "tags" {
   type        = map(string)
   description = "Tags adicionais aplicadas ao tópico."
   default     = {}
+}
+
+variable "additional_policy_statements" {
+  type        = any
+  description = "(Opcional) Statements extras (ex.: Deny de perímetro de rede) somados à topic policy. Informe sem Resource: o módulo preenche com o ARN do tópico."
+  default     = []
 }

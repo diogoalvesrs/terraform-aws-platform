@@ -101,3 +101,9 @@ variable "finops_cost_center" {
   description = "Centro de custo (tag CostCenter)."
   default     = ""
 }
+
+variable "repository_policy" {
+  type        = string
+  description = "(Opcional) Policy de recurso do repositório em JSON (ex.: negar acesso fora dos VPC endpoints). Null não cria policy."
+  default     = null
+}

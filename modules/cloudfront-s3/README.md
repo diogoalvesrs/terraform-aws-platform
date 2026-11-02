@@ -4,7 +4,7 @@ Publica um site estático (ou SPA) com bucket S3 privado servido por uma distrib
 
 ## O que faz
 
-- Bucket S3 com bloqueio de acesso público, `BucketOwnerEnforced`, criptografia em repouso, versionamento opcional e Intelligent Tiering opcional.
+- Bucket S3 com bloqueio de acesso público, `BucketOwnerEnforced`, criptografia em repouso, versionamento opcional com expiração das versões não correntes (padrão 90 dias) e Intelligent Tiering opcional (não recomendado: objetos em ARCHIVE_ACCESS ou DEEP_ARCHIVE_ACCESS exigem restore e o GET do CloudFront falha).
 - Origin Access Control (assinatura SigV4) para que só o CloudFront leia o bucket.
 - Bucket policy com marcadores `{bucket_arn}` e `{cloudfront_arn}`; o padrão libera `s3:GetObject` apenas para esta distribuição e nega acesso sem TLS.
 - Distribuição CloudFront com HTTP/2, IPv6, compressão, TLS mínimo `TLSv1.2_2021`, certificado ACM (us-east-1) e WAF opcional.
@@ -28,8 +28,9 @@ Publica um site estático (ou SPA) com bucket S3 privado servido por uma distrib
 | `web_acl_id` | string | `null` | WAFv2 opcional. |
 | `bucket_policy` | string | leitura via OAC + TLS obrigatório | Policy com marcadores. |
 | `versioning_enabled` | bool | `false` | Versionamento do bucket. |
+| `noncurrent_version_expiration_days` | number | `90` | Dias até apagar versões não correntes (só com versionamento; `null` desliga). |
 | `encryption_algorithm` | string | `AES256` | AES256 ou aws:kms. |
-| `intelligent_tiering_enabled` | bool | `false` | Liga Intelligent Tiering. |
+| `intelligent_tiering_enabled` | bool | `false` | Liga as camadas de arquivamento do Intelligent Tiering. Mantenha `false` em bucket de origem do CloudFront. |
 | `intelligent_tiering_name` | string | `EntireBucket` | Nome da configuração. |
 | `intelligent_tiering_config` | list(object) | `[]` | Camadas e dias. |
 | `response_headers_policy` | object | `null` | CORS, CSP e headers customizados. |

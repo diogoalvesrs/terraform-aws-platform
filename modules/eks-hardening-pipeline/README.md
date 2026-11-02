@@ -1,6 +1,6 @@
 # eks-hardening-pipeline
 
-Esteira que gera e mantém AMIs com hardening (CIS e PCI DSS) para os nodes de um cluster EKS, usando EC2 Image Builder e uma Lambda orquestradora.
+Esteira que gera e mantém AMIs com hardening (baseline de segurança alinhado ao CIS Benchmark) para os nodes de um cluster EKS, usando EC2 Image Builder e uma Lambda orquestradora.
 
 A troca da AMI nos nodes não faz parte do módulo: é feita à parte, com janela de mudança planejada e plano de rollback (ver "Troca da AMI nos nodes").
 
@@ -36,7 +36,7 @@ EventBridge (cron diário)            EventBridge (Image Builder: AVAILABLE / FA
 | `imagebuilder.tf` | Component e infrastructure configuration do Image Builder. |
 | `eventbridge.tf` | Schedule diário e regra de conclusão de build. |
 | `lambda.tf` | Lambda orquestradora e secret do webhook do Slack. |
-| `components/pci-hardening.yaml.tftpl` | Component do Image Builder (build + validate). |
+| `components/os-hardening.yaml.tftpl` | Component do Image Builder (build + validate). |
 | `scripts/hardening.sh` | Script de hardening executado na instância de build. |
 | `lambda/orchestrator.py` | Código da Lambda. |
 
@@ -52,10 +52,10 @@ O zip da Lambda é gerado em `.build/` durante o plan; mantenha `.build/` no `.g
 - firewall (nftables no AL2023, iptables no AL2) liberando só loopback, conexões estabelecidas, SSH opcional e `trusted_cidrs`;
 - OSSEC (HIDS) com update diário que valida as regras e os daemons;
 - ClamAV com scan diário de baixa prioridade e mensagens em syslog para metric filters;
-- auditd com regras efetivas (PCI requisito 10), rsyslog e CloudWatch Agent + collectd;
+- auditd com regras efetivas de trilha de auditoria, rsyslog e CloudWatch Agent + collectd;
 - limpeza pré-AMI: logs, históricos, estado do cloud-init, host keys, `authorized_keys`, hostname e machine-id.
 
-Parâmetros por ambiente, passados pelo component: `trusted_cidrs` e `cloudwatch_log_group_prefix`. O log na instância fica em `/var/log/pci-hardening.log`.
+Parâmetros por ambiente, passados pelo component: `trusted_cidrs` e `cloudwatch_log_group_prefix`. O log na instância fica em `/var/log/os-hardening.log`.
 
 ## AMI gerada
 
@@ -72,7 +72,9 @@ Depois de cada build com sucesso, mantém as `keep_last_per_version` AMIs mais r
 
 Limite conhecido: uma AMI fixada só num `EC2NodeClass` do Karpenter, sem nenhum node rodando com ela, não é protegida. Antes de depender dela num rollback, confira se ainda existe.
 
-A Lambda só consegue apagar AMIs e snapshots com a tag `pipeline` desta esteira (condição no IAM).
+A Lambda só consegue apagar AMIs e snapshots com a tag `pipeline` desta esteira (condição no IAM). O mesmo vale para `ec2:CreateTags`: em AMIs, só nas que já têm a tag `pipeline` (gravada pelo Image Builder via `amiTags`, que recebe as tags padrão do módulo); em snapshots, que saem do Image Builder sem tags, só quando a própria requisição grava a tag `pipeline` desta esteira.
+
+Ao atualizar o módulo a partir de uma versão sem a tag `pipeline` nas tags padrão, apague as distribution configurations `<name_prefix>-<versão>-dist` existentes: a Lambda as reaproveita pelo nome e, sem a tag nas `amiTags`, o tagueamento da AMI nova é negado. Elas são recriadas no próximo build.
 
 ## Notificações
 

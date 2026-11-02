@@ -1,3 +1,7 @@
+# Relação com a VPC: nenhuma. O CloudFront é global e lê o bucket como serviço
+# da AWS (Origin Access Control), fora da VPC. Não aplique aqui o perímetro
+# aws:SourceVpce dos outros buckets: o CloudFront perderia o acesso.
+
 # Assets estaticos servidos pelo CloudFront a partir de um bucket S3 privado
 # (acesso apenas via Origin Access Control). O certificado e emitido em
 # us-east-1 e validado por DNS no Route 53.
@@ -104,11 +108,10 @@ module "static_assets" {
   versioning_enabled   = var.versioning_enabled
   encryption_algorithm = "AES256"
 
-  intelligent_tiering_enabled = true
-  intelligent_tiering_config = [
-    { access_tier = "ARCHIVE_ACCESS", days = 90 },
-    { access_tier = "DEEP_ARCHIVE_ACCESS", days = 180 },
-  ]
+  # Sem camadas de arquivamento do Intelligent-Tiering: objeto arquivado exige
+  # restore e o GET do CloudFront falha (403). Versões antigas expiram em 90 dias.
+  intelligent_tiering_enabled        = false
+  noncurrent_version_expiration_days = 90
 
   bucket_policy = data.aws_iam_policy_document.bucket_policy.json
 

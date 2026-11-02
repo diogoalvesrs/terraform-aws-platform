@@ -1,6 +1,8 @@
 # PostgreSQL do orders-api. O modulo cria a instancia, o subnet group, o
 # security group, o parameter group (a partir de "parameters") e os alarmes
-# basicos do CloudWatch (CPU, armazenamento, memoria, swap, conexoes).
+# basicos do CloudWatch (CPU, armazenamento, memoria, swap, conexoes). A
+# senha master e gerada e guardada pelo proprio RDS no Secrets Manager
+# (manage_master_user_password), sem passar pelo state.
 module "orders_db" {
   source = "../../../../modules/rds"
 
@@ -8,7 +10,7 @@ module "orders_db" {
   environment = var.environment
 
   engine                 = "postgres"
-  engine_version         = "17.4"
+  engine_version         = "17" # so a major; as minors vem do auto_minor_version_upgrade
   parameter_group_family = "postgres17"
   instance_class         = var.instance_class
   multi_az               = var.multi_az
@@ -22,10 +24,11 @@ module "orders_db" {
   username = "orders_admin"
   port     = 5432
 
-  # Rede privada: acesso apenas a partir da VPC do ambiente.
+  # Camada data da VPC (sem rota de saída). O security group só aceita a
+  # camada app na porta 5432, o mesmo recorte que a NACL da camada data aplica.
   vpc_id              = data.terraform_remote_state.network.outputs.vpc_id
-  subnet_ids          = data.terraform_remote_state.network.outputs.private_subnet_ids
-  allowed_cidr_blocks = [data.terraform_remote_state.network.outputs.vpc_cidr]
+  subnet_ids          = data.terraform_remote_state.network.outputs.data_subnet_ids
+  allowed_cidr_blocks = data.terraform_remote_state.network.outputs.app_subnet_cidrs
   publicly_accessible = false
 
   # Backup, manutencao e protecao.
@@ -57,9 +60,11 @@ module "orders_db" {
     },
   ]
 
-  # Alarmes enviados ao topico de alertas da stack monitoring.
+  # Homologacao sem alarmes do RDS (padrao do modulo: alarmes so em producao).
+  # O storage autoscaling cobre o crescimento de disco e os alertas daqui so
+  # gerariam ruido. Para ligar, use cloudwatch_alarm_enabled = true.
   enable_cloudwatch_alarms    = true
-  cloudwatch_alarm_enabled    = true
+  cloudwatch_alarm_enabled    = false
   sns_topic_arn               = data.terraform_remote_state.monitoring.outputs.alerts_topic_arn
   cpu_threshold               = 85
   storage_critical_percentage = 10
@@ -70,4 +75,15 @@ module "orders_db" {
   finops_service     = "orders-api"
   finops_workload    = "orders"
   finops_cost_center = var.finops_cost_center
+}
+
+# Nome estável na zona privada do ambiente (ex.: orders-db.internal.hml.example.com).
+# As aplicações usam este nome, e trocar a instância (restore, blue/green) só
+# muda o alvo do CNAME.
+resource "aws_route53_record" "orders_db" {
+  zone_id = data.terraform_remote_state.network.outputs.internal_zone_id
+  name    = "orders-db.${data.terraform_remote_state.network.outputs.internal_zone_name}"
+  type    = "CNAME"
+  ttl     = 60
+  records = [module.orders_db.address]
 }

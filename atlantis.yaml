@@ -1,13 +1,13 @@
 # Configuração do Atlantis para este repositório (repo-level).
-# Cada stack é um projeto. O when_modified inclui os módulos locais usados,
-# para que um PR que só altera modules/<x> ainda planeje as stacks que dependem dele.
-# O autodiscover continua ligado para pegar stacks novas que ainda não estão listadas aqui.
+# Cada stack é um projeto. O when_modified inclui os módulos locais usados (também os indiretos,
+# como o finops-tags), para que um PR que só altera modules/<x> planeje as stacks que dependem dele.
+# execution_order_group garante a ordem de apply entre camadas: rede e organização primeiro,
+# depois monitoring, DNS e IAM, depois dados e EKS, por último quem consome essas saídas.
+# A pasta bootstrap/ não é um projeto: cria o bucket de state e roda uma vez por conta, com backend local.
 version: 3
 automerge: true
-parallel_plan: false
+parallel_plan: true
 parallel_apply: true
-autodiscover:
-  mode: enabled
 
 projects:
   - name: homologacao-global-cloudfront-s3
@@ -15,74 +15,93 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
         - "../../../../modules/cloudfront-s3/**/*"
+        - "../../../../modules/finops-tags/**/*"
 
   - name: homologacao-global-dns
     dir: environments/homologacao/global/dns
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 2
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
 
   - name: homologacao-global-iam
     dir: environments/homologacao/global/iam
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 2
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
 
   - name: homologacao-sa-east-1-api-gateway
     dir: environments/homologacao/sa-east-1/api-gateway
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 5
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
         - "../../../../modules/api-gateway/**/*"
+        - "../../../../modules/finops-tags/**/*"
 
   - name: homologacao-sa-east-1-backups
     dir: environments/homologacao/sa-east-1/backups
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
         - "../../../../modules/dlm/**/*"
+        - "../../../../modules/finops-tags/**/*"
 
   - name: homologacao-sa-east-1-dynamodb
     dir: environments/homologacao/sa-east-1/dynamodb
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
         - "../../../../modules/dynamodb/**/*"
+        - "../../../../modules/finops-tags/**/*"
 
   - name: homologacao-sa-east-1-ec2
     dir: environments/homologacao/sa-east-1/ec2
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 4
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "*.sh"
         - "../../../../modules/ec2/**/*"
 
   - name: homologacao-sa-east-1-ecr
@@ -90,21 +109,27 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
         - "../../../../modules/ecr/**/*"
+        - "../../../../modules/finops-tags/**/*"
 
   - name: homologacao-sa-east-1-eks
     dir: environments/homologacao/sa-east-1/eks
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/finops-tags/**/*"
         - "../../../../modules/irsa/**/*"
 
   - name: homologacao-sa-east-1-elasticache
@@ -112,51 +137,66 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
         - "../../../../modules/elasticache-valkey/**/*"
+        - "../../../../modules/finops-tags/**/*"
 
   - name: homologacao-sa-east-1-lambda
     dir: environments/homologacao/sa-east-1/lambda
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 4
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "src/**"
+        - "../../../../modules/finops-tags/**/*"
 
   - name: homologacao-sa-east-1-monitoring
     dir: environments/homologacao/sa-east-1/monitoring
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 2
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
 
   - name: homologacao-sa-east-1-network
     dir: environments/homologacao/sa-east-1/network
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 1
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/vpc/**/*"
 
   - name: homologacao-sa-east-1-rds
     dir: environments/homologacao/sa-east-1/rds
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/finops-tags/**/*"
         - "../../../../modules/rds/**/*"
 
   - name: homologacao-sa-east-1-s3
@@ -164,10 +204,13 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 4
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/finops-tags/**/*"
         - "../../../../modules/s3/**/*"
 
   - name: homologacao-sa-east-1-secrets-manager
@@ -175,10 +218,13 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 4
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/finops-tags/**/*"
         - "../../../../modules/secrets-manager/**/*"
 
   - name: homologacao-sa-east-1-sns
@@ -186,10 +232,13 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/finops-tags/**/*"
         - "../../../../modules/sns/**/*"
 
   - name: homologacao-sa-east-1-sqs
@@ -197,10 +246,13 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 4
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/finops-tags/**/*"
         - "../../../../modules/sqs/**/*"
 
   - name: homologacao-sa-east-1-waf
@@ -208,84 +260,105 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: homologacao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
 
   - name: producao-global-cloudfront-s3
     dir: environments/producao/global/cloudfront-s3
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
         - "../../../../modules/cloudfront-s3/**/*"
+        - "../../../../modules/finops-tags/**/*"
 
   - name: producao-global-dns
     dir: environments/producao/global/dns
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 2
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
 
   - name: producao-global-iam
     dir: environments/producao/global/iam
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 2
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
 
   - name: producao-sa-east-1-api-gateway
     dir: environments/producao/sa-east-1/api-gateway
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 5
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
         - "../../../../modules/api-gateway/**/*"
+        - "../../../../modules/finops-tags/**/*"
 
   - name: producao-sa-east-1-backups
     dir: environments/producao/sa-east-1/backups
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
         - "../../../../modules/dlm/**/*"
+        - "../../../../modules/finops-tags/**/*"
 
   - name: producao-sa-east-1-dynamodb
     dir: environments/producao/sa-east-1/dynamodb
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
         - "../../../../modules/dynamodb/**/*"
+        - "../../../../modules/finops-tags/**/*"
 
   - name: producao-sa-east-1-ec2
     dir: environments/producao/sa-east-1/ec2
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 4
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "*.sh"
         - "../../../../modules/ec2/**/*"
 
   - name: producao-sa-east-1-ecr
@@ -293,21 +366,27 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
         - "../../../../modules/ecr/**/*"
+        - "../../../../modules/finops-tags/**/*"
 
   - name: producao-sa-east-1-eks
     dir: environments/producao/sa-east-1/eks
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/finops-tags/**/*"
         - "../../../../modules/irsa/**/*"
 
   - name: producao-sa-east-1-elasticache
@@ -315,51 +394,66 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
         - "../../../../modules/elasticache-valkey/**/*"
+        - "../../../../modules/finops-tags/**/*"
 
   - name: producao-sa-east-1-lambda
     dir: environments/producao/sa-east-1/lambda
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 4
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "src/**"
+        - "../../../../modules/finops-tags/**/*"
 
   - name: producao-sa-east-1-monitoring
     dir: environments/producao/sa-east-1/monitoring
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 2
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
 
   - name: producao-sa-east-1-network
     dir: environments/producao/sa-east-1/network
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 1
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/vpc/**/*"
 
   - name: producao-sa-east-1-rds
     dir: environments/producao/sa-east-1/rds
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/finops-tags/**/*"
         - "../../../../modules/rds/**/*"
 
   - name: producao-sa-east-1-s3
@@ -367,10 +461,13 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 4
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/finops-tags/**/*"
         - "../../../../modules/s3/**/*"
 
   - name: producao-sa-east-1-secrets-manager
@@ -378,10 +475,13 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 4
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/finops-tags/**/*"
         - "../../../../modules/secrets-manager/**/*"
 
   - name: producao-sa-east-1-sns
@@ -389,10 +489,13 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/finops-tags/**/*"
         - "../../../../modules/sns/**/*"
 
   - name: producao-sa-east-1-sqs
@@ -400,10 +503,13 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 4
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
+        - "../../../../modules/finops-tags/**/*"
         - "../../../../modules/sqs/**/*"
 
   - name: producao-sa-east-1-waf
@@ -411,47 +517,60 @@ projects:
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 3
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
 
   - name: management-organizations
     dir: management/organizations
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 1
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
 
   - name: management-security
     dir: management/security
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 2
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
 
   - name: management-sso
     dir: management/sso
     workspace: default
     terraform_version: v1.10.5
     workflow: producao
+    execution_order_group: 2
     autoplan:
       enabled: true
       when_modified:
-        - "*.tf"
+        - "*.tf*"
+        - ".terraform.lock.hcl"
 
 workflows:
   homologacao:
     plan:
       steps:
         - init
-        - plan
+        - plan:
+            extra_args: ["-lock-timeout=5m"]
+    apply:
+      steps:
+        - apply:
+            extra_args: ["-lock-timeout=5m"]
   producao:
     plan:
       steps:
@@ -460,4 +579,5 @@ workflows:
             extra_args: ["-lock-timeout=5m"]
     apply:
       steps:
-        - apply
+        - apply:
+            extra_args: ["-lock-timeout=5m"]

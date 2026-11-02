@@ -4,7 +4,8 @@ Cria a identidade IAM do provider AWS do Crossplane em um cluster EKS, com privi
 
 ## O que faz
 
-- Role `CrossplaneAWSRole-<cluster>` assumida via **EKS Pod Identity** (`pods.eks.amazonaws.com`) e associada ao service account do provider (`crossplane-system/provider-aws` por padrão).
+- Role `CrossplaneAWSRole-<cluster>` assumida via **EKS Pod Identity** (`pods.eks.amazonaws.com`), com trust restrito à conta e ao cluster (`aws:SourceAccount` e `aws:SourceArn`), e associada ao service account do provider (`crossplane-system/provider-aws` por padrão).
+- `route53:ChangeResourceRecordSets` liberado só nas hosted zones de `route53_zone_ids` (no controller e no boundary). Sem zonas na lista, nenhum registro pode ser alterado; zonas criadas pelo próprio Crossplane também precisam entrar na lista.
 - Policies inline por serviço (EC2/security groups, Route 53, ACM, IAM, EKS Pod Identity, S3, SQS, SNS, RDS e ECR opcional), todas restritas por:
   - região (`aws:RequestedRegion`);
   - prefixo de nome `crossplane-*` (S3, SQS, SNS, snapshots e roles), com `Deny` explícito para criar fora do prefixo;
@@ -25,6 +26,7 @@ Cria a identidade IAM do provider AWS do Crossplane em um cluster EKS, com privi
 | `assume_role_targets` | list(string) | `[]` | Roles que as filhas podem assumir. |
 | `passable_role_prefixes` | list(string) | `crossplane-`, `ExternalDNSRole-`, `CNPGBackupRole-` | Prefixos liberados em `iam:PassRole`. |
 | `enable_ecr` | bool | `false` | Gerência de repositórios ECR. |
+| `route53_zone_ids` | list(string) | `[]` | Hosted zones em que registros podem ser alterados. |
 | `tags` | map(string) | `{}` | Tags. |
 
 ## Saídas
@@ -42,8 +44,9 @@ Cria a identidade IAM do provider AWS do Crossplane em um cluster EKS, com privi
 module "crossplane_iam" {
   source = "../../modules/eks/crossplane"
 
-  cluster_name = "acme-producao-eks"
-  enable_ecr   = true
+  cluster_name     = "acme-producao-eks"
+  enable_ecr       = true
+  route53_zone_ids = ["Z0123456789EXAMPLE"]
 }
 ```
 

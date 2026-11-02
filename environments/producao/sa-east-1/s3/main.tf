@@ -7,11 +7,18 @@ locals {
   # Role IRSA do orders-api, criada na stack eks. Aplique a stack eks antes
   # desta: a bucket policy falha se o principal ainda nao existir.
   orders_api_role_arn = "arn:aws:iam::${local.account_id}:role/acme-producao-orders-api-irsa"
+
+  # Endpoint de gateway do S3 no ambiente (gratuito). Sem endpoint de interface.
+  vpc_endpoint_ids = [data.terraform_remote_state.network.outputs.gateway_endpoint_ids["s3"]]
 }
 
 # Bucket policy:
 #   * orders-api (IRSA): leitura, escrita e remocao de objetos
 #   * qualquer acesso sem TLS: negado
+#   * qualquer acesso que não venha do endpoint de gateway do S3: negado, exceto
+#     a role do Terraform (que roda fora da VPC)
+#   * role do Terraform: só gestão do bucket; ler, gravar ou apagar objetos
+#     (dados de documentos) é negado explicitamente
 data "aws_iam_policy_document" "bucket_policy" {
   statement {
     sid    = "AllowOrdersApiReadWrite"
@@ -39,6 +46,33 @@ data "aws_iam_policy_document" "bucket_policy" {
   }
 
   statement {
+    sid    = "DenyTerraformObjectData"
+    effect = "Deny"
+
+    principals {
+      type        = "AWS"
+      identifiers = ["*"]
+    }
+
+    actions = [
+      "s3:GetObject",
+      "s3:GetObjectVersion",
+      "s3:PutObject",
+      "s3:DeleteObject",
+      "s3:DeleteObjectVersion",
+      "s3:RestoreObject",
+    ]
+
+    resources = ["arn:aws:s3:::${local.bucket_name}/*"]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values   = [var.terraform_role_arn]
+    }
+  }
+
+  statement {
     sid     = "DenyInsecureTransport"
     effect  = "Deny"
     actions = ["s3:*"]
@@ -59,6 +93,34 @@ data "aws_iam_policy_document" "bucket_policy" {
       values   = ["false"]
     }
   }
+
+  statement {
+    sid     = "DenyOutsideGatewayEndpoint"
+    effect  = "Deny"
+    actions = ["s3:*"]
+
+    principals {
+      type        = "AWS"
+      identifiers = ["*"]
+    }
+
+    resources = [
+      "arn:aws:s3:::${local.bucket_name}",
+      "arn:aws:s3:::${local.bucket_name}/*",
+    ]
+
+    condition {
+      test     = "StringNotEquals"
+      variable = "aws:SourceVpce"
+      values   = local.vpc_endpoint_ids
+    }
+
+    condition {
+      test     = "ArnNotEquals"
+      variable = "aws:PrincipalArn"
+      values   = [var.terraform_role_arn]
+    }
+  }
 }
 
 module "orders_api_documents" {
@@ -68,6 +130,9 @@ module "orders_api_documents" {
   environment          = var.environment
   versioning_enabled   = var.versioning_enabled
   encryption_algorithm = "AES256"
+
+  # Versões não correntes (sobrescritas ou apagadas) expiram em 90 dias.
+  noncurrent_version_expiration_days = 90
 
   lifecycle_rules = [
     {
